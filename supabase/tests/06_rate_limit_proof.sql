@@ -70,6 +70,17 @@ BEGIN
     RAISE EXCEPTION 'restrictive storage upload rate limit policy is missing';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    WHERE t.tgrelid = 'storage.objects'::REGCLASS
+      AND t.tgname = 'rate_limit_storage_upload'
+      AND NOT t.tgisinternal
+      AND t.tgenabled <> 'D'
+  ) THEN
+    RAISE EXCEPTION 'storage upload event trigger is missing';
+  END IF;
+
   -- Profile photos: 20 per hour and 40 per day (Duane, ticket #44).
   IF NOT EXISTS (
     SELECT 1 FROM public.rate_limit_rules

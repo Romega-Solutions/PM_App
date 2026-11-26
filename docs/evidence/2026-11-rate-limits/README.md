@@ -75,7 +75,10 @@ Migration `supabase/migrations/20261121100000_add_server_side_rate_limits.sql`, 
 - `public.rate_limit_rules`: the numbers. Forced RLS, no client grants. Tune with SQL (service role / SQL editor), no migration needed.
 - `public.consume_rate_limit(action, error_style)`: advisory lock per user+action, count events inside each window, raise, else insert one event. No-op when `auth.uid()` is NULL (service role, migrations, reviewer tools). `error_style` is `rpc` (PT429) or `storage` (42501).
 - BEFORE INSERT triggers on `messages`, `conversations`, `likes`, `passes`, `user_reports`. BEFORE UPDATE trigger on the profile verification evidence columns. These rows are only written by the SECURITY DEFINER RPCs, so the trigger is the RPC limit. I used triggers so I didn't have to copy the long RPC bodies that PR #28 also edits.
-- RESTRICTIVE INSERT policy `Uploads are rate limited per member` on `storage.objects`. It checks the limit and records each upload as an event in `rate_limit_events`, the same way messages and likes are recorded. It does not count the files a member has now: members can delete their own chat images and verification files, so counting files would let upload → delete → upload free the quota. With events, a delete never frees it (proved in section 7, check 6b). The event is written in the same transaction as the upload, so a failed upload records nothing. The restrictive pattern is the same as the existing `Pending verification docs cannot be deleted` policy.
+- Storage uploads are counted as events in `rate_limit_events`, the same way messages and likes are, not as the files a member has now. Members can delete their own chat images and verification files, so counting files would let upload → delete → upload free the quota. With events, a delete never frees it (proved in section 7: SQL check 6b and the HTTP probe). There are two parts, because the Storage API checks permissions with a trial insert that it rolls back, then saves the real row separately:
+  - **Check:** RESTRICTIVE INSERT policy `Uploads are rate limited per member` on `storage.objects`. It raises during the Storage API's permission check, before any bytes are stored, and records nothing. The restrictive pattern is the same as the existing `Pending verification docs cannot be deleted` policy.
+  - **Record:** AFTER INSERT trigger `rate_limit_storage_upload` on `storage.objects` adds one event for the object's `owner_id` when the real row is saved. Rows without an owner (service role / server uploads) are not counted.
+  - My first version recorded the event inside the policy. The SQL proof passed, but the HTTP probe showed that the real Storage API never kept those events, because they were written during the rolled-back trial insert. That's why the recording moved to the trigger.
 - Helpers are SECURITY DEFINER with `search_path = ''`. Only `storage_upload_within_rate_limit(text)` is executable by `authenticated`, because the Storage policy needs it. It can only check the caller's own uploads.
 
 The app cannot turn any of this off: it has no access to the tables or helpers (proved in section 6, check 5).
@@ -130,6 +133,8 @@ Stack: local `supabase start` (project `rl44`, ports 564xx). It ran origin/main 
 
 `supabase/tests/06_rate_limit_proof.sql` runs in one transaction that rolls back. Inside it, the per-minute like/pass/message rules and the hourly profile-photo rule are lowered to 3, and the report and verification rules to 1. A same-pair repeat report is merged by the existing cooldown and is not counted. Check 6b deletes one of the blocked member's photos and confirms the next upload is still blocked. Check 6c lowers the daily profile-photo rule to 2 and confirms the third upload hits the daily (86400 s) rule. The static contract checks the real numbers, 20 per hour and 40 per day.
 
+Re-run on 2026-11-26 after Duane's review, on a clean `supabase db reset`:
+
 ```
 PASS static contract
 PASS 3 pass + undo cycles allowed
@@ -139,11 +144,16 @@ PASS like #4 within a minute (after undos) blocked: sqlstate=PT429 ... {"action"
 PASS message #4 within a minute blocked: sqlstate=PT429 ... {"action" : "message_send", "limit" : 3, ...}
 PASS client cannot read, reset or disable rate limits (4/4 denied)
 PASS profile photo upload #4 within an hour blocked: sqlstate=42501 message=Too many uploads. ... rate_limited ...
+PASS c deleted one profile photo (2 left)
+PASS profile photo upload after deleting one (upload, delete, upload) blocked: sqlstate=42501 ... {"action" : "storage_upload:profile-photos", "limit" : 3, ...}
+PASS daily profile photo cap blocked upload #3: detail={"action" : "storage_upload:profile-photos", "limit" : 2, "window_seconds" : 86400, "retry_after_seconds" : 86400}
 PASS new report on a second member within an hour blocked: sqlstate=PT429 ... {"action" : "report_submit", "limit" : 1, ...}
 PASS second verification submission within a day blocked: sqlstate=PT429 ... {"action" : "verification_submit", "limit" : 1, ...}
 PASS 10 server-side message inserts without auth.uid() were not limited
 PASS: rate limit proof completed; transaction will roll back
 ```
+
+The static contract also checks that the profile-photo rules are 20 per hour and 40 per day, and that the `rate_limit_storage_upload` trigger exists.
 
 The other member's reply went through while the sender was blocked, so limits are per member.
 
@@ -153,14 +163,19 @@ HTTP probe against the local REST and Storage APIs, real signed-in users, defaul
 send_message statuses: 200 x20, then 429
 send_message #21: 429 {"code":"PT429","details":"{\"action\" : \"message_send\", \"limit\" : 20, \"window_seconds\" : 60, \"retry_after_seconds\" : 60}","hint":"retry_after_seconds=60","message":"Too many requests. Please wait and try again."}
 storage upload statuses: 200 x20, then 400
-storage upload #21: 400 {"statusCode":"403","error":"Unauthorized","message":"Too many uploads. Please wait and try again. rate_limited retry_after_seconds=3600","code":"AccessDenied"}
+storage upload #21: 400 {"statusCode":"403","error":"Unauthorized","message":"Too many uploads. Please wait and try again. rate_limited retry_after_seconds=3598","code":"AccessDenied"}
+storage delete probe-1 status: 200 1 removed
+storage upload after delete: 400 {"statusCode":"403","error":"Unauthorized","message":"Too many uploads. Please wait and try again. rate_limited retry_after_seconds=3598","code":"AccessDenied"}
 ```
 
-Existing suites on the same rebuilt DB: `04_safety_smoke_test.sql` PASS, `05_release_preflight_audit.sql` PASS.
+After the probe, `rate_limit_events` held 20 `storage_upload:profile-photos` rows for the probe member: one per real upload. The delete through the Storage API did not remove any of them.
+
+Existing suites on the same rebuilt DB: `04_safety_smoke_test.sql` PASS, `05_release_preflight_audit.sql` PASS. Run the SQL suites before the HTTP probe, or a minute after it: the probe sends 20 messages, so a suite that sends messages as the same members right after it hits the message limit, as intended.
 
 ## 8. Rollout notes for Duane
 
 - Apply after PR #28 and PR #29 (timestamp `20261121100000` sorts after both).
 - After apply, run `06_rate_limit_proof.sql` on local or staging only. It creates throwaway auth users inside a rolled-back transaction, so never run it on production.
 - Existing rows are not counted. Limits start from zero when the migration is applied.
+- Production check after apply: the `rate_limit_rules` and `rate_limit_events` tables, the six table triggers (`rate_limit_message_send`, `rate_limit_conversation_create`, `rate_limit_like`, `rate_limit_pass`, `rate_limit_report_submit`, `rate_limit_verification_submit`), the storage trigger `rate_limit_storage_upload`, and the policy `Uploads are rate limited per member`.
 - Not in this PR: Redis/Upstash (not needed), CAPTCHA, custom SMTP, bucket size limits, and client UI for the errors (Belle).

@@ -22,12 +22,13 @@
 --   (send_message, like_profile, pass_profile, submit_user_report,
 --   submit_verification), so the trigger is the RPC limit, without copying
 --   long RPC bodies that other open PRs also touch.
--- - Storage uploads go straight to the Storage API, not through an RPC, so a
---   RESTRICTIVE INSERT policy on storage.objects checks the limit and records
---   each upload as an event, the same way messages and likes are recorded.
---   Members can delete their own chat images and verification files, so
---   counting the files they have now would let upload, delete, upload free
---   the quota again. Counting events means a delete never frees it.
+-- - Storage uploads go straight to the Storage API, not through an RPC. A
+--   RESTRICTIVE INSERT policy on storage.objects checks the limit, and an
+--   AFTER INSERT trigger on storage.objects records each upload as an event,
+--   the same way messages and likes are recorded. Members can delete their
+--   own chat images and verification files, so counting the files they have
+--   now would let upload, delete, upload free the quota again. Counting
+--   events means a delete never frees it.
 -- - Calls without auth.uid() (service role, migrations, reviewers' server
 --   tools) are not limited.
 --
@@ -341,13 +342,20 @@ CREATE TRIGGER rate_limit_verification_submit
 -- -------------------------------------------------------------------
 -- Direct Storage uploads
 -- -------------------------------------------------------------------
--- Each upload is checked and then recorded as an event in
--- public.rate_limit_events, like messages and likes. The quota counts
--- uploads, not the files a member has now, so upload -> delete -> upload
--- does not free it: deleting a file leaves its event in place.
--- The event row is written in the same transaction as the storage.objects
--- insert, so an upload that fails (or the Storage API's rolled-back
--- permission pre-check) records nothing.
+-- Uploads are counted as events in public.rate_limit_events, like messages
+-- and likes, not as the files a member has now. So upload -> delete ->
+-- upload does not free the quota: deleting a file leaves its event in place.
+--
+-- Two parts, because of how the Storage API writes rows:
+-- 1. Check: a RESTRICTIVE INSERT policy. The Storage API checks permissions
+--    with a trial insert as the signed-in member (storage.can_insert_object)
+--    and rolls it back before the file is stored. The policy raises there,
+--    before any bytes are uploaded. It records nothing, because anything
+--    written during that trial insert is rolled back.
+-- 2. Record: an AFTER INSERT trigger on storage.objects adds one event for the
+--    object's owner when the real row is saved. It uses NEW.owner_id, so it
+--    works whichever database role writes that row. Rows without an owner
+--    (service role / server uploads) are not counted.
 
 CREATE OR REPLACE FUNCTION public.storage_upload_within_rate_limit(
   p_bucket_id TEXT
@@ -362,16 +370,66 @@ BEGIN
     RETURN TRUE;
   END IF;
 
-  -- No-op when the bucket has no enabled rule; otherwise locks, checks
-  -- (raising 42501 when over the limit) and records one upload event.
-  PERFORM public.consume_rate_limit(
+  -- Read-only: raises 42501 when the member has used up any enabled rule
+  -- for this bucket. No-op when the bucket has no enabled rule.
+  PERFORM public.assert_rate_limit_available(
     'storage_upload:' || COALESCE(p_bucket_id, ''),
+    auth.uid(),
     'storage'
   );
 
   RETURN TRUE;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.record_storage_upload_event()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_action TEXT := 'storage_upload:' || COALESCE(NEW.bucket_id, '');
+  v_owner UUID;
+  v_longest_window INTEGER;
+BEGIN
+  IF NEW.owner_id IS NULL
+    OR NEW.owner_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  THEN
+    RETURN NEW;
+  END IF;
+  v_owner := NEW.owner_id::UUID;
+
+  SELECT MAX(r.window_seconds)
+  INTO v_longest_window
+  FROM public.rate_limit_rules r
+  WHERE r.action = v_action
+    AND r.enabled;
+
+  IF v_longest_window IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.rate_limit_events (user_id, action)
+  VALUES (v_owner, v_action);
+
+  DELETE FROM public.rate_limit_events e
+  WHERE e.user_id = v_owner
+    AND e.action = v_action
+    AND e.created_at < NOW() - make_interval(secs => v_longest_window);
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_storage_upload_event()
+  FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS rate_limit_storage_upload ON storage.objects;
+CREATE TRIGGER rate_limit_storage_upload
+  AFTER INSERT ON storage.objects
+  FOR EACH ROW
+  EXECUTE FUNCTION public.record_storage_upload_event();
 
 REVOKE ALL ON FUNCTION public.storage_upload_within_rate_limit(TEXT)
   FROM PUBLIC, anon, authenticated;
