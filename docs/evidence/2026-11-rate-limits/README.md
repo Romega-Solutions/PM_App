@@ -73,9 +73,9 @@ Migration `supabase/migrations/20261121100000_add_server_side_rate_limits.sql`, 
 
 - `public.rate_limit_events`: one row per allowed action per user. Forced RLS, no grants to `anon` or `authenticated`. Pruned on write past the longest window (24 h).
 - `public.rate_limit_rules`: the numbers. Forced RLS, no client grants. Tune with SQL (service role / SQL editor), no migration needed.
-- `public.consume_rate_limit(action)`: advisory lock per user+action, count inside each window, raise, else insert. No-op when `auth.uid()` is NULL (service role, migrations, reviewer tools).
+- `public.consume_rate_limit(action, error_style)`: advisory lock per user+action, count events inside each window, raise, else insert one event. No-op when `auth.uid()` is NULL (service role, migrations, reviewer tools). `error_style` is `rpc` (PT429) or `storage` (42501).
 - BEFORE INSERT triggers on `messages`, `conversations`, `likes`, `passes`, `user_reports`. BEFORE UPDATE trigger on the profile verification evidence columns. These rows are only written by the SECURITY DEFINER RPCs, so the trigger is the RPC limit. I used triggers so I didn't have to copy the long RPC bodies that PR #28 also edits.
-- RESTRICTIVE INSERT policy `Uploads are rate limited per member` on `storage.objects`. It counts the member's own objects created in the window. The restrictive pattern is the same as the existing `Pending verification docs cannot be deleted` policy.
+- RESTRICTIVE INSERT policy `Uploads are rate limited per member` on `storage.objects`. It checks the limit and records each upload as an event in `rate_limit_events`, the same way messages and likes are recorded. It does not count the files a member has now: members can delete their own chat images and verification files, so counting files would let upload → delete → upload free the quota. With events, a delete never frees it (proved in section 7, check 6b). The event is written in the same transaction as the upload, so a failed upload records nothing. The restrictive pattern is the same as the existing `Pending verification docs cannot be deleted` policy.
 - Helpers are SECURITY DEFINER with `search_path = ''`. Only `storage_upload_within_rate_limit(text)` is executable by `authenticated`, because the Storage policy needs it. It can only check the caller's own uploads.
 
 The app cannot turn any of this off: it has no access to the tables or helpers (proved in section 6, check 5).
@@ -92,7 +92,7 @@ These are starting numbers for the closed beta, not production SLAs.
 | `pass` | 60 per minute | 1000 per day |
 | `report_submit` (new reports) | 5 per hour | 20 per day |
 | `verification_submit` | 5 per day | |
-| `storage_upload:profile-photos` | 20 per hour | |
+| `storage_upload:profile-photos` | 20 per hour | 40 per day (on our current storage, 20 per hour alone would allow about 4.8 GB per account per day) |
 | `storage_upload:chat-images` | 10 per minute | 100 per day |
 | `storage_upload:verification-docs` | 10 per hour | |
 
@@ -128,7 +128,7 @@ Suggested friendly copy (Belle to finalise): "You're going a bit fast. Please wa
 
 Stack: local `supabase start` (project `rl44`, ports 564xx). It ran origin/main plus the PR #28 rebuild fixes, the PR #29 migrations, and this migration. All migrations applied, and `supabase db reset` was clean.
 
-`supabase/tests/06_rate_limit_proof.sql` runs in one transaction that rolls back. Inside it, the per-minute like/pass/message rules and the profile-photo rule are lowered to 3, and the report and verification rules to 1. A same-pair repeat report is merged by the existing cooldown and is not counted.
+`supabase/tests/06_rate_limit_proof.sql` runs in one transaction that rolls back. Inside it, the per-minute like/pass/message rules and the hourly profile-photo rule are lowered to 3, and the report and verification rules to 1. A same-pair repeat report is merged by the existing cooldown and is not counted. Check 6b deletes one of the blocked member's photos and confirms the next upload is still blocked. Check 6c lowers the daily profile-photo rule to 2 and confirms the third upload hits the daily (86400 s) rule. The static contract checks the real numbers, 20 per hour and 40 per day.
 
 ```
 PASS static contract

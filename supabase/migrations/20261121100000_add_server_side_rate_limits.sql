@@ -23,7 +23,11 @@
 --   submit_verification), so the trigger is the RPC limit, without copying
 --   long RPC bodies that other open PRs also touch.
 -- - Storage uploads go straight to the Storage API, not through an RPC, so a
---   RESTRICTIVE INSERT policy on storage.objects checks recent uploads.
+--   RESTRICTIVE INSERT policy on storage.objects checks the limit and records
+--   each upload as an event, the same way messages and likes are recorded.
+--   Members can delete their own chat images and verification files, so
+--   counting the files they have now would let upload, delete, upload free
+--   the quota again. Counting events means a delete never frees it.
 -- - Calls without auth.uid() (service role, migrations, reviewers' server
 --   tools) are not limited.
 --
@@ -81,6 +85,7 @@ VALUES
   ('report_submit', 86400, 20, 'beta default: new reports per day per member'),
   ('verification_submit', 86400, 5, 'beta default: verification submissions per day per member'),
   ('storage_upload:profile-photos', 3600, 20, 'beta default: profile photo uploads per hour per member'),
+  ('storage_upload:profile-photos', 86400, 40, 'beta default: profile photo uploads per day per member (caps daily storage growth)'),
   ('storage_upload:chat-images', 60, 10, 'beta default: chat image uploads per minute per member'),
   ('storage_upload:chat-images', 86400, 100, 'beta default: chat image uploads per day per member'),
   ('storage_upload:verification-docs', 3600, 10, 'beta default: verification file uploads per hour per member')
@@ -112,12 +117,15 @@ REVOKE ALL ON public.rate_limit_events FROM PUBLIC, anon, authenticated;
 -- Shared helpers
 -- -------------------------------------------------------------------
 
--- Raises PT429 when the current member has used up any enabled rule for
--- p_action. Read-only: does not record anything.
+-- Raises when the current member has used up any enabled rule for p_action.
+-- Counts rows in public.rate_limit_events only, so deleting a message, a like
+-- or an uploaded file never frees quota. Read-only: does not record anything.
+-- p_error_style picks the error: 'rpc' raises PT429 (HTTP 429 from PostgREST);
+-- 'storage' raises 42501 (HTTP 403 from the Storage API).
 CREATE OR REPLACE FUNCTION public.assert_rate_limit_available(
   p_action TEXT,
   p_user_id UUID,
-  p_count_source TEXT DEFAULT 'events'
+  p_error_style TEXT DEFAULT 'rpc'
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -129,14 +137,9 @@ DECLARE
   v_count INTEGER;
   v_unblock_at TIMESTAMPTZ;
   v_retry_after INTEGER;
-  v_bucket_id TEXT;
 BEGIN
   IF p_user_id IS NULL THEN
     RETURN;
-  END IF;
-
-  IF p_count_source = 'storage' THEN
-    v_bucket_id := split_part(p_action, ':', 2);
   END IF;
 
   FOR v_rule IN
@@ -146,45 +149,24 @@ BEGIN
       AND r.enabled
     ORDER BY r.window_seconds
   LOOP
-    IF p_count_source = 'storage' THEN
-      SELECT COUNT(*)::INTEGER
-      INTO v_count
-      FROM storage.objects o
-      WHERE o.bucket_id = v_bucket_id
-        AND o.owner_id = p_user_id::TEXT
-        AND o.created_at >= NOW() - make_interval(secs => v_rule.window_seconds);
-    ELSE
-      SELECT COUNT(*)::INTEGER
-      INTO v_count
-      FROM public.rate_limit_events e
-      WHERE e.user_id = p_user_id
-        AND e.action = p_action
-        AND e.created_at >= NOW() - make_interval(secs => v_rule.window_seconds);
-    END IF;
+    SELECT COUNT(*)::INTEGER
+    INTO v_count
+    FROM public.rate_limit_events e
+    WHERE e.user_id = p_user_id
+      AND e.action = p_action
+      AND e.created_at >= NOW() - make_interval(secs => v_rule.window_seconds);
 
     IF v_count >= v_rule.max_count THEN
       -- The call is allowed again once enough old rows leave the window.
-      IF p_count_source = 'storage' THEN
-        SELECT o.created_at
-        INTO v_unblock_at
-        FROM storage.objects o
-        WHERE o.bucket_id = v_bucket_id
-          AND o.owner_id = p_user_id::TEXT
-          AND o.created_at >= NOW() - make_interval(secs => v_rule.window_seconds)
-        ORDER BY o.created_at
-        OFFSET (v_count - v_rule.max_count)
-        LIMIT 1;
-      ELSE
-        SELECT e.created_at
-        INTO v_unblock_at
-        FROM public.rate_limit_events e
-        WHERE e.user_id = p_user_id
-          AND e.action = p_action
-          AND e.created_at >= NOW() - make_interval(secs => v_rule.window_seconds)
-        ORDER BY e.created_at
-        OFFSET (v_count - v_rule.max_count)
-        LIMIT 1;
-      END IF;
+      SELECT e.created_at
+      INTO v_unblock_at
+      FROM public.rate_limit_events e
+      WHERE e.user_id = p_user_id
+        AND e.action = p_action
+        AND e.created_at >= NOW() - make_interval(secs => v_rule.window_seconds)
+      ORDER BY e.created_at
+      OFFSET (v_count - v_rule.max_count)
+      LIMIT 1;
 
       v_retry_after := GREATEST(
         1,
@@ -202,7 +184,7 @@ BEGIN
       -- Storage API turns unknown SQLSTATEs (like PT429) into HTTP 500, but
       -- maps 42501 to 403 AccessDenied and keeps this message. So uploads
       -- use 42501 with a fixed message prefix; RPCs use PT429 -> HTTP 429.
-      IF p_count_source = 'storage' THEN
+      IF p_error_style = 'storage' THEN
         RAISE EXCEPTION 'Too many uploads. Please wait and try again. rate_limited retry_after_seconds=%',
           v_retry_after
           USING
@@ -236,7 +218,11 @@ REVOKE ALL ON FUNCTION public.assert_rate_limit_available(TEXT, UUID, TEXT)
 
 -- Checks and records one action for auth.uid(). No-op without a signed-in
 -- member (service role, migrations, server-side review tools).
-CREATE OR REPLACE FUNCTION public.consume_rate_limit(p_action TEXT)
+-- p_error_style is passed through to assert_rate_limit_available.
+CREATE OR REPLACE FUNCTION public.consume_rate_limit(
+  p_action TEXT,
+  p_error_style TEXT DEFAULT 'rpc'
+)
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -264,7 +250,7 @@ BEGIN
     hashtext('rate-limit:' || p_action || ':' || v_current_user::TEXT)
   );
 
-  PERFORM public.assert_rate_limit_available(p_action, v_current_user, 'events');
+  PERFORM public.assert_rate_limit_available(p_action, v_current_user, p_error_style);
 
   INSERT INTO public.rate_limit_events (user_id, action)
   VALUES (v_current_user, p_action);
@@ -276,7 +262,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT)
+REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT, TEXT)
   FROM PUBLIC, anon, authenticated;
 
 -- Trigger wrapper: TG_ARGV[0] is the action name.
@@ -355,9 +341,13 @@ CREATE TRIGGER rate_limit_verification_submit
 -- -------------------------------------------------------------------
 -- Direct Storage uploads
 -- -------------------------------------------------------------------
--- Uploads count the member's own objects created in the window. Deleting a
--- file and uploading again is still bounded by the window, because each new
--- object has a new created_at; a delete only removes the old row.
+-- Each upload is checked and then recorded as an event in
+-- public.rate_limit_events, like messages and likes. The quota counts
+-- uploads, not the files a member has now, so upload -> delete -> upload
+-- does not free it: deleting a file leaves its event in place.
+-- The event row is written in the same transaction as the storage.objects
+-- insert, so an upload that fails (or the Storage API's rolled-back
+-- permission pre-check) records nothing.
 
 CREATE OR REPLACE FUNCTION public.storage_upload_within_rate_limit(
   p_bucket_id TEXT
@@ -367,28 +357,17 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE
-  v_current_user UUID := auth.uid();
-  v_action TEXT := 'storage_upload:' || COALESCE(p_bucket_id, '');
 BEGIN
-  IF v_current_user IS NULL THEN
+  IF auth.uid() IS NULL THEN
     RETURN TRUE;
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.rate_limit_rules r
-    WHERE r.action = v_action
-      AND r.enabled
-  ) THEN
-    RETURN TRUE;
-  END IF;
-
-  PERFORM pg_advisory_xact_lock(
-    hashtext('rate-limit:' || v_action || ':' || v_current_user::TEXT)
+  -- No-op when the bucket has no enabled rule; otherwise locks, checks
+  -- (raising 42501 when over the limit) and records one upload event.
+  PERFORM public.consume_rate_limit(
+    'storage_upload:' || COALESCE(p_bucket_id, ''),
+    'storage'
   );
-
-  PERFORM public.assert_rate_limit_available(v_action, v_current_user, 'storage');
 
   RETURN TRUE;
 END;

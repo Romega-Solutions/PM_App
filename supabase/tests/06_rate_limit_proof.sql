@@ -34,7 +34,7 @@ BEGIN
     RAISE EXCEPTION 'app clients must not read or change rate limit tables';
   END IF;
 
-  IF has_function_privilege('authenticated', 'public.consume_rate_limit(text)', 'EXECUTE')
+  IF has_function_privilege('authenticated', 'public.consume_rate_limit(text, text)', 'EXECUTE')
     OR has_function_privilege('authenticated', 'public.assert_rate_limit_available(text, uuid, text)', 'EXECUTE')
     OR has_function_privilege('anon', 'public.storage_upload_within_rate_limit(text)', 'EXECUTE')
   THEN
@@ -68,6 +68,19 @@ BEGIN
       AND cmd = 'INSERT'
   ) THEN
     RAISE EXCEPTION 'restrictive storage upload rate limit policy is missing';
+  END IF;
+
+  -- Profile photos: 20 per hour and 40 per day (Duane, ticket #44).
+  IF NOT EXISTS (
+    SELECT 1 FROM public.rate_limit_rules
+    WHERE action = 'storage_upload:profile-photos' AND window_seconds = 3600
+      AND max_count = 20 AND enabled
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.rate_limit_rules
+    WHERE action = 'storage_upload:profile-photos' AND window_seconds = 86400
+      AND max_count = 40 AND enabled
+  ) THEN
+    RAISE EXCEPTION 'profile photo upload rules must be 20 per hour and 40 per day';
   END IF;
 
   RAISE NOTICE 'PASS static contract';
@@ -278,6 +291,73 @@ SELECT pg_temp.expect_rate_limited(
   'profile photo upload #4 within an hour',
   '42501'
 );
+
+-- 6b. Deleting an upload does not free the quota: the event stays.
+RESET ROLE;
+SET LOCAL storage.allow_delete_query = 'true';
+DELETE FROM storage.objects
+WHERE bucket_id = 'profile-photos'
+  AND name = (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-1.jpg';
+DO $$
+BEGIN
+  IF (
+    SELECT COUNT(*) FROM storage.objects
+    WHERE bucket_id = 'profile-photos'
+      AND owner_id = (SELECT id::TEXT FROM pg_temp._rl_users WHERE label = 'c')
+  ) <> 2 THEN
+    RAISE EXCEPTION 'expected c to have 2 profile photos after the delete';
+  END IF;
+  RAISE NOTICE 'PASS c deleted one profile photo (2 left)';
+END;
+$$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'c'), TRUE);
+SELECT pg_temp.expect_rate_limited(
+  format(
+    'INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES (%L, %L, %L)',
+    'profile-photos',
+    (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-after-delete.jpg',
+    (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
+  ),
+  'profile photo upload after deleting one (upload, delete, upload)',
+  '42501'
+);
+
+-- 6c. Daily profile photo cap. For speed the hourly rule is raised and the
+-- daily rule lowered to 2 here (rolled back at the end); the real rules are
+-- 20 per hour and 40 per day, checked in the static contract above.
+RESET ROLE;
+UPDATE public.rate_limit_rules SET max_count = 100
+WHERE action = 'storage_upload:profile-photos' AND window_seconds = 3600;
+UPDATE public.rate_limit_rules SET max_count = 2
+WHERE action = 'storage_upload:profile-photos' AND window_seconds = 86400;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'b'), TRUE);
+INSERT INTO storage.objects (bucket_id, name, owner_id)
+SELECT 'profile-photos', (SELECT id::TEXT FROM _rl_users WHERE label = 'b') || '/rl44-day-' || g || '.jpg',
+  (SELECT id::TEXT FROM _rl_users WHERE label = 'b')
+FROM generate_series(1, 2) g;
+SELECT 'b uploaded 2 profile photos (daily cap lowered to 2)' AS step;
+DO $$
+DECLARE
+  v_state TEXT;
+  v_detail TEXT;
+  v_b TEXT := (SELECT id::TEXT FROM pg_temp._rl_users WHERE label = 'b');
+BEGIN
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name, owner_id)
+    VALUES ('profile-photos', v_b || '/rl44-day-3.jpg', v_b);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_detail = PG_EXCEPTION_DETAIL;
+  END;
+
+  IF v_state IS DISTINCT FROM '42501' OR v_detail NOT LIKE '%86400%' THEN
+    RAISE EXCEPTION 'third upload of the day should hit the daily rule (86400s), got % (%)',
+      COALESCE(v_state, 'success'), v_detail;
+  END IF;
+  RAISE NOTICE 'PASS daily profile photo cap blocked upload #3: detail=%', v_detail;
+END;
+$$;
 
 -- -------------------------------------------------------------------
 -- 7. Reports: 1 new report allowed (lowered), a report on another member blocked
