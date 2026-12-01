@@ -44,11 +44,31 @@ Expo-owned development packages remain on SDK 57-compatible lines. Atlas retains
 
 ## Overrides review
 
-- Kept pins that still provide patched transitive versions without public API changes.
-- Updated `body-parser` 1.20.8 → 1.20.9, `qs` 6.16.0 → 6.17.1, and `undici` 6.29.0 → 6.29.1.
-- Updated locked TypeScript ESLint packages from 8.72.2 to 8.73.0 through normal semver resolution.
-- Did not force Expo Router 58, Expo 52, Atlas 0.0.6, or major transitive overrides.
-- Synchronized `dependency-audit-exceptions.json` with the current advisory set.
+The SDK 57 tree was installed twice: once with the 19 inherited overrides and once with the override block removed. The override-free install reduced `npm audit` from 10 findings (6 moderate, 3 high, 1 critical) to three residual findings (2 moderate, 1 high). It also removed the critical `cross-spawn` and additional `glob` findings introduced by the pinned resolution. Every inherited pin is therefore removed.
+
+| Former override | SDK 57 resolution without override | Decision |
+| --- | --- | --- |
+| `@humanfs/node` 0.16.8 | 0.16.8 | Remove; identical resolution makes the pin redundant. |
+| `@xmldom/xmldom` 0.8.15 | 0.8.15 and 0.9.12 on their compatible dependency paths | Remove; allow each consumer's compatible line instead of flattening both paths. |
+| `baseline-browser-mapping` 2.11.28 | 2.11.41 | Remove; normal resolution is newer. |
+| `body-parser` 1.20.9 | 1.20.9 | Remove; identical resolution makes the pin redundant. |
+| `brace-expansion` 1.1.21 | 1.1.22 and 5.1.2 on compatible paths | Remove; normal resolution is newer and avoids forcing one major across consumers. |
+| `browserslist` 4.29.3 | 4.29.6 | Remove; normal resolution is newer. |
+| `compression` 1.8.2 | 1.8.2 | Remove; identical resolution makes the pin redundant. |
+| `express` 4.22.3 | 4.22.3 | Remove; identical resolution makes the pin redundant. |
+| `js-yaml` 4.3.2 | 3.15.2 and 4.3.2 on compatible paths | Remove; do not force a major version across consumers. |
+| `morgan` 1.12.1 | 1.12.1 | Remove; identical resolution makes the pin redundant. |
+| `nanoid` 3.3.20 | 3.3.20 | Remove; identical resolution makes the pin redundant. |
+| `postcss` 8.5.29 | 8.5.34 | Remove; normal resolution is newer. |
+| `proxy-addr` 2.0.8 | 2.0.8 | Remove; identical resolution makes the pin redundant. |
+| `qs` 6.17.1 | 6.16.2 | Remove; the override-free audit reports no `qs` advisory, so the forced pin is unnecessary. |
+| `shell-quote` 1.12.0 | 1.12.0 | Remove; identical resolution makes the pin redundant. |
+| `source-map-js` 1.2.2 | 1.3.0 | Remove; normal resolution is newer. |
+| `tar` 7.5.22 | Not present in the SDK 57 tree | Remove; package is no longer resolved. |
+| `undici` 6.29.1 | 6.29.1 | Remove; identical resolution makes the pin redundant. |
+| `uuid` 11.1.1 | Not present in the SDK 57 tree | Remove; package is no longer resolved. |
+
+The three remaining advisories are documented with their GHSA IDs in `dependency-audit-exceptions.json`: `decode-uri-component`, `minimatch`, and dev-only `stream-json`. No Expo Router 58, Expo downgrade, Atlas downgrade, or unverified major transitive override is forced in this task.
 
 ## Follow-ups
 
