@@ -22,6 +22,16 @@ jest.mock("expo-linear-gradient", () => ({
   LinearGradient: "LinearGradient",
 }));
 
+jest.mock("expo-image-manipulator", () => ({
+  SaveFormat: { JPEG: "jpeg" },
+  manipulateAsync: jest.fn(async (uri) => ({ uri, width: 1, height: 1 })),
+}));
+
+jest.mock("expo-file-system/legacy", () => ({
+  getInfoAsync: jest.fn(),
+  readAsStringAsync: jest.fn(),
+}));
+
 // Mock react-native
 jest.mock("react-native", () => ({
   Platform: { OS: "ios" },

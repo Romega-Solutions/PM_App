@@ -9,6 +9,7 @@ import { supabase } from "@/src/config/supabase";
 import { decode } from "base64-arraybuffer";
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
+import { sanitizePhotoForUpload } from "@/src/services/privateImageUpload";
 import { BasicInfoPayload } from "./basicInfoApi";
 
 export type VerificationData = {
@@ -29,7 +30,6 @@ const VERIFICATION_UPLOAD_ERROR =
   "Verification upload failed. Check your files and connection, then try again.";
 const VERIFICATION_SUBMIT_ERROR =
   "Verification was not submitted. Check your connection and try again.";
-const MAX_VERIFICATION_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_EXTRACTED_NAME_LENGTH = 80;
 const MIN_VERIFICATION_AGE = 18;
 const MAX_VERIFICATION_AGE = 100;
@@ -44,21 +44,6 @@ function normalizeVerificationUri(uri: string): string {
   }
 
   return normalizedUri;
-}
-
-function getImageExtension(uri: string): string {
-  const cleanUri = uri.split("?")[0].split("#")[0];
-  const extension = cleanUri.split(".").pop()?.toLowerCase();
-
-  if (!extension || extension === cleanUri || extension.length > 5) {
-    return "jpg";
-  }
-
-  if (["jpg", "jpeg", "png", "webp", "heic"].includes(extension)) {
-    return extension;
-  }
-
-  return "jpg";
 }
 
 function normalizeOptionalText(value?: string): string | undefined {
@@ -112,47 +97,38 @@ function normalizeVerificationPayload(payload: VerificationData) {
   };
 }
 
-function getImageContentType(extension: string): string {
-  if (extension === "jpg" || extension === "jpeg") {
-    return "image/jpeg";
-  }
-
-  return `image/${extension}`;
-}
-
 async function uploadVerificationImage(
   userId: string,
   uri: string,
   kind: "selfie" | "document",
 ): Promise<string> {
   const normalizedUri = normalizeVerificationUri(uri);
-  const extension = getImageExtension(normalizedUri);
+  const sanitized = await sanitizePhotoForUpload(normalizedUri).catch(() => {
+    throw new Error(VERIFICATION_UPLOAD_ERROR);
+  });
+  const extension = sanitized.extension;
   const filePath = `${userId}/${kind}-${Date.now()}.${extension}`;
 
   let fileBody: ArrayBuffer;
 
   if (Platform.OS === "web") {
     try {
-      const response = await fetch(normalizedUri);
+      const response = await fetch(sanitized.uri);
       fileBody = await response.arrayBuffer();
-      if (fileBody.byteLength > MAX_VERIFICATION_IMAGE_BYTES) {
-        throw new Error(VERIFICATION_UPLOAD_ERROR);
-      }
     } catch {
       throw new Error(VERIFICATION_UPLOAD_ERROR);
     }
   } else {
-    const fileInfo = await FileSystem.getInfoAsync(normalizedUri);
+    const fileInfo = await FileSystem.getInfoAsync(sanitized.uri);
 
     if (
       !fileInfo.exists ||
-      (typeof fileInfo.size === "number" &&
-        fileInfo.size > MAX_VERIFICATION_IMAGE_BYTES)
+      typeof fileInfo.size !== "number"
     ) {
       throw new Error(VERIFICATION_UPLOAD_ERROR);
     }
 
-    const base64 = await FileSystem.readAsStringAsync(normalizedUri, {
+    const base64 = await FileSystem.readAsStringAsync(sanitized.uri, {
       encoding: "base64",
     });
     fileBody = decode(base64);
@@ -161,7 +137,7 @@ async function uploadVerificationImage(
   const { error } = await supabase.storage
     .from(VERIFICATION_BUCKET)
     .upload(filePath, fileBody, {
-      contentType: getImageContentType(extension),
+      contentType: sanitized.contentType,
       upsert: false,
     });
 
