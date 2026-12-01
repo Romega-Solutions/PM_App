@@ -3,6 +3,15 @@ import { decode } from "base64-arraybuffer";
 import { randomUUID } from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
+import {
+  PHOTO_UPLOAD_ERROR as PHOTO_RULE_ERROR,
+  sanitizePhotoForUpload,
+} from "@/src/services/privateImageUpload";
+import {
+  getProfilePhotoStoragePath,
+  hydrateProfilePhotoUrls,
+} from "./profilePhotoMedia";
+export { getProfilePhotoStoragePath, hydrateProfilePhotoUrls } from "./profilePhotoMedia";
 
 export interface ProfileData {
   id: string;
@@ -40,25 +49,8 @@ const PROFILE_UPDATE_FIELDS = [
 ] as const satisfies readonly (keyof UpdateProfileData)[];
 
 type ProfileAction = "update" | "upload" | "photos" | "delete";
-const MAX_PROFILE_PHOTO_BYTES = 6 * 1024 * 1024;
 const MAX_PROFILE_PHOTOS = 6;
-const PROFILE_PHOTO_TYPES: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  heic: "image/heic",
-};
-const PROFILE_PHOTO_EXTENSIONS_BY_TYPE: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-};
 const PROFILE_PHOTOS_BUCKET = "profile-photos";
-const PROFILE_PHOTO_PATH_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9]+-[a-z0-9-]+\.(?:jpg|png|webp|heic)$/i;
 const USER_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -92,98 +84,12 @@ function sanitizeProfileUpdates(
   return sanitized;
 }
 
-function getProfilePhotoUploadType(uri: string, mimeType?: string) {
-  const cleanUri = uri.split("?")[0].split("#")[0];
-  const extension = cleanUri.split(".").pop()?.toLowerCase() ?? "";
-  const contentType = PROFILE_PHOTO_TYPES[extension];
-
-  if (contentType) {
-    return {
-      extension: extension === "jpeg" ? "jpg" : extension,
-      contentType,
-    };
-  }
-
-  const normalizedMimeType = mimeType?.split(";")[0]?.trim().toLowerCase() ?? "";
-  const mimeExtension = PROFILE_PHOTO_EXTENSIONS_BY_TYPE[normalizedMimeType];
-
-  if (!mimeExtension) {
-    throw new Error("Unsupported profile photo type");
-  }
-
-  return { extension: mimeExtension, contentType: normalizedMimeType };
-}
-
-async function assertProfilePhotoUpload(uri: string, webBlob?: Blob) {
-  const normalizedUri = uri.trim();
-
-  if (!normalizedUri) {
-    throw new Error("Profile photo URI is required");
-  }
-
-  if (Platform.OS === "web") {
-    if (!webBlob) {
-      throw new Error("Profile photo file does not exist");
-    }
-
-    if (webBlob.size <= 0 || webBlob.size > MAX_PROFILE_PHOTO_BYTES) {
-      throw new Error("Profile photo size is not allowed");
-    }
-
-    const uploadType = getProfilePhotoUploadType(normalizedUri, webBlob.type);
-    return uploadType;
-  }
-
-  const uploadType = getProfilePhotoUploadType(normalizedUri);
-  const fileInfo = await FileSystem.getInfoAsync(normalizedUri);
-
-  if (!fileInfo.exists) {
-    throw new Error("Profile photo file does not exist");
-  }
-
-  const size = "size" in fileInfo ? fileInfo.size : null;
-
-  if (typeof size !== "number" || size <= 0 || size > MAX_PROFILE_PHOTO_BYTES) {
-    throw new Error("Profile photo size is not allowed");
-  }
-
-  return uploadType;
-}
-
 function assertUserScopedProfilePhotoPath(userId: string, extension: string) {
   if (!USER_ID_PATTERN.test(userId)) {
     throw new Error("Invalid profile photo owner");
   }
 
   return `${userId}/${Date.now()}-${randomUUID()}.${extension}`;
-}
-
-function getProfilePhotoStoragePath(photoUrl: string): string | null {
-  const normalizedPhotoUrl = photoUrl.trim();
-
-  if (!normalizedPhotoUrl) {
-    return null;
-  }
-
-  const marker = `/${PROFILE_PHOTOS_BUCKET}/`;
-  const markerIndex = normalizedPhotoUrl.indexOf(marker);
-
-  if (markerIndex === -1) {
-    return null;
-  }
-
-  const pathWithQuery = normalizedPhotoUrl.slice(markerIndex + marker.length);
-  const filePath = decodeURIComponent(pathWithQuery.split("?")[0]).replace(/^\/+/, "");
-
-  if (
-    filePath.includes("..") ||
-    filePath.includes("\\") ||
-    !PROFILE_PHOTO_PATH_PATTERN.test(filePath)
-  ) {
-    return null;
-  }
-
-  return filePath;
 }
 
 function normalizeUserScopedProfilePhotoUrls(
@@ -212,7 +118,10 @@ function normalizeUserScopedProfilePhotoUrls(
 
     if (!seenPaths.has(filePath)) {
       seenPaths.add(filePath);
-      normalizedPhotoUrls.push(normalizedPhotoUrl);
+      const isLegacyPublicUrl = normalizedPhotoUrl.includes(
+        `/object/public/${PROFILE_PHOTOS_BUCKET}/`,
+      );
+      normalizedPhotoUrls.push(isLegacyPublicUrl ? normalizedPhotoUrl : filePath);
     }
   }
 
@@ -242,7 +151,7 @@ export async function getCurrentUserProfile(): Promise<ProfileData | null> {
       return null;
     }
 
-    return data;
+    return { ...data, photos: await hydrateProfilePhotoUrls(data.photos) };
   } catch {
     console.error("Failed to get user profile.");
     return null;
@@ -295,13 +204,13 @@ export async function uploadProfilePhoto(
       return { success: false, error: getSafeProfileError("upload") };
     }
 
-    const normalizedUri = uri.trim();
+    const sanitized = await sanitizePhotoForUpload(uri);
 
     // Read file payload
     let fileBody: any;
     let webBlob: Blob | undefined;
     if (Platform.OS === "web") {
-      const response = await fetch(normalizedUri);
+      const response = await fetch(sanitized.uri);
       if (!response.ok) {
         throw new Error("Profile photo file does not exist");
       }
@@ -309,25 +218,20 @@ export async function uploadProfilePhoto(
       webBlob = await response.blob();
       fileBody = webBlob;
     } else {
-      const base64 = await FileSystem.readAsStringAsync(normalizedUri, {
+      const base64 = await FileSystem.readAsStringAsync(sanitized.uri, {
         encoding: "base64",
       });
       fileBody = decode(base64);
     }
 
-    const { extension, contentType } = await assertProfilePhotoUpload(
-      normalizedUri,
-      webBlob,
-    );
-
     // Generate unique filename
-    const fileName = assertUserScopedProfilePhotoPath(userId, extension);
+    const fileName = assertUserScopedProfilePhotoPath(userId, sanitized.extension);
 
     // Upload to Supabase Storage
     const { error } = await supabase.storage
       .from(PROFILE_PHOTOS_BUCKET)
       .upload(fileName, fileBody, {
-        contentType,
+        contentType: sanitized.contentType,
         upsert: true,
       });
 
@@ -336,15 +240,16 @@ export async function uploadProfilePhoto(
       return { success: false, error: getSafeProfileError("upload") };
     }
 
-    // Get public URL
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from(PROFILE_PHOTOS_BUCKET).getPublicUrl(fileName);
-
-    return { success: true, url: publicUrl };
-  } catch {
+    return { success: true, url: fileName };
+  } catch (error) {
     console.error("Failed to upload photo.");
-    return { success: false, error: getSafeProfileError("upload") };
+    return {
+      success: false,
+      error:
+        error instanceof Error && error.message === PHOTO_RULE_ERROR
+          ? PHOTO_RULE_ERROR
+          : getSafeProfileError("upload"),
+    };
   }
 }
 

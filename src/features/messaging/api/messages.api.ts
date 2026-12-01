@@ -8,6 +8,10 @@
  */
 
 import { supabase } from "@/src/config/supabase";
+import {
+  PHOTO_UPLOAD_ERROR as PHOTO_RULE_ERROR,
+  sanitizePhotoForUpload,
+} from "@/src/services/privateImageUpload";
 import type {
     Message,
     MessageStatus
@@ -15,13 +19,6 @@ import type {
 
 const CHAT_IMAGES_BUCKET = "chat-images";
 const CHAT_IMAGE_SIGNED_URL_TTL_SECONDS = 60 * 60;
-const MAX_CHAT_IMAGE_BYTES = 6 * 1024 * 1024;
-const CHAT_IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-};
 const MAX_TEXT_MESSAGE_LENGTH = 1000;
 const MESSAGE_SEND_ERROR =
   "Message did not send. Check your connection and try again.";
@@ -85,39 +82,6 @@ function assertChatImageDeletePath(imageUrlOrPath: string): string {
   }
 
   return filePath;
-}
-
-function getImageTypeFromUri(uri: string): string | null {
-  const extension = uri
-    .split("?")[0]
-    .split("#")[0]
-    .split(".")
-    .pop()
-    ?.toLowerCase();
-
-  if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
-  if (extension === "png") return "image/png";
-  if (extension === "webp") return "image/webp";
-  if (extension === "heic") return "image/heic";
-
-  return null;
-}
-
-function assertChatImageUpload(blob: Blob, imageUri: string) {
-  const contentType = blob.type || getImageTypeFromUri(imageUri);
-
-  if (!contentType || !(contentType in CHAT_IMAGE_TYPES)) {
-    throw new Error("Unsupported chat image type");
-  }
-
-  if (blob.size <= 0 || blob.size > MAX_CHAT_IMAGE_BYTES) {
-    throw new Error("Chat image size is not allowed");
-  }
-
-  return {
-    contentType,
-    extension: CHAT_IMAGE_TYPES[contentType],
-  };
 }
 
 function normalizeTextMessageContent(content: string): string {
@@ -501,22 +465,21 @@ export async function uploadChatImage(
     void userId;
     assertUuid(conversationId, "conversation ID");
 
-    // Convert image URI to blob
-    const response = await fetch(imageUri);
+    const sanitized = await sanitizePhotoForUpload(imageUri);
+    const response = await fetch(sanitized.uri);
     if (!response.ok) {
       throw new Error("Unable to read image");
     }
     const blob = await response.blob();
-    const { contentType, extension } = assertChatImageUpload(blob, imageUri);
 
     // Generate unique filename
-    const fileName = `${conversationId}/${Date.now()}_${authUserId}.${extension}`;
+    const fileName = `${conversationId}/${Date.now()}_${authUserId}.${sanitized.extension}`;
 
     // Upload to storage
     const { data, error: uploadError } = await supabase.storage
       .from("chat-images")
       .upload(fileName, blob, {
-        contentType,
+        contentType: sanitized.contentType,
         cacheControl: "3600",
         upsert: false,
       });
@@ -525,9 +488,16 @@ export async function uploadChatImage(
 
     const storedPath = data?.path || fileName;
     return { path: storedPath, error: null };
-  } catch {
+  } catch (error) {
     console.error("Error uploading image.");
-    return { path: null, error: new Error(CHAT_IMAGE_UPLOAD_ERROR) };
+    return {
+      path: null,
+      error: new Error(
+        error instanceof Error && error.message === PHOTO_RULE_ERROR
+          ? PHOTO_RULE_ERROR
+          : CHAT_IMAGE_UPLOAD_ERROR,
+      ),
+    };
   }
 }
 

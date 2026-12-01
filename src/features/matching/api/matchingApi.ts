@@ -1,5 +1,6 @@
 // src/features/matching/api/matchingApi.ts
 import { supabase } from "@/src/config/supabase";
+import { hydrateProfilePhotoUrls } from "@/src/features/profile/api/profilePhotoMedia";
 import { Match, Profile, SwipeResult } from "../types";
 
 const MATCHING_PROFILE_SELECT = `
@@ -36,6 +37,16 @@ const MATCHES_LOAD_ERROR =
   "Matches could not load. Check your connection and try again.";
 const LIKES_LOAD_ERROR =
   "Likes could not load. Check your connection and try again.";
+
+async function hydrateProfiles<T extends { photos?: string[] | null }>(profiles: T[]): Promise<T[]> {
+  return Promise.all(
+    profiles.map(async (profile) =>
+      profile.photos == null
+        ? profile
+        : { ...profile, photos: await hydrateProfilePhotoUrls(profile.photos) },
+    ),
+  );
+}
 
 /**
  * Calculate match score between current user and potential match
@@ -334,7 +345,7 @@ export const fetchDiscoverProfiles = async (
     // Take top matches up to limit
     const topMatches = scoredProfiles.slice(0, limit);
 
-    return { data: topMatches, error: null };
+    return { data: await hydrateProfiles(topMatches), error: null };
   } catch {
     console.error("Error fetching discover profiles.");
     return { data: null, error: DISCOVERY_LOAD_ERROR };
@@ -379,7 +390,9 @@ export const likeProfile = async (
     return {
       success: true,
       isMatch: Boolean(result.is_match),
-      matchedProfile: result.matched_profile || undefined,
+      matchedProfile: result.matched_profile
+        ? (await hydrateProfiles([result.matched_profile]))[0]
+        : undefined,
     };
   } catch {
     console.error("Error liking profile.");
@@ -481,7 +494,15 @@ export const getMatches = async (
       ];
     });
 
-    return { data: matches, error: null };
+    return {
+      data: await Promise.all(
+        matches.map(async (match) => ({
+          ...match,
+          profile: (await hydrateProfiles([match.profile]))[0],
+        })),
+      ),
+      error: null,
+    };
   } catch {
     console.error("Error fetching matches.");
     return { data: null, error: MATCHES_LOAD_ERROR };
@@ -522,7 +543,7 @@ export const getLikesReceived = async (
       return { data: null, error: LIKES_LOAD_ERROR };
     }
 
-    return { data: profiles, error: null };
+    return { data: await hydrateProfiles(profiles ?? []), error: null };
   } catch {
     console.error("Error fetching received likes.");
     return { data: null, error: LIKES_LOAD_ERROR };

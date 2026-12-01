@@ -14,6 +14,12 @@ jest.mock("@/src/config/supabase", () => ({
 jest.mock("@/src/features/profile/api/profileApi", () => ({
   deleteProfilePhoto: jest.fn(),
   uploadProfilePhoto: jest.fn(),
+  hydrateProfilePhotoUrls: jest.fn(async (photos: string[]) => photos),
+  getProfilePhotoStoragePath: jest.fn((photo: string) => {
+    const marker = "/profile-photos/";
+    const index = photo.indexOf(marker);
+    return index === -1 ? photo : photo.slice(index + marker.length).split("?")[0];
+  }),
 }));
 
 function mockProfilesTable(existingPhotos: unknown, updateError: unknown = null) {
