@@ -1,6 +1,7 @@
 import { decode } from "base64-arraybuffer";
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
+import { randomUUID } from "expo-crypto";
 import { supabase } from "@/src/config/supabase";
 import {
   deleteProfilePhoto,
@@ -33,6 +34,10 @@ jest.mock("expo-file-system/legacy", () => ({
 
 jest.mock("base64-arraybuffer", () => ({
   decode: jest.fn(),
+}));
+
+jest.mock("expo-crypto", () => ({
+  randomUUID: jest.fn(),
 }));
 
 describe("profileApi", () => {
@@ -135,6 +140,39 @@ describe("profileApi", () => {
         headers: { "Content-Type": "image/jpeg" },
       });
       expect(createSignedUrls).toHaveBeenCalledWith([storedPath], 3600);
+    });
+
+    it("uploads native photos when the runtime has no global crypto (file name is set by the server)", async () => {
+      const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+      // Hermes on Android has no Web Crypto global (PR #26 regression).
+      Object.defineProperty(globalThis, "crypto", {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+
+      try {
+        mockSigning();
+        (supabase.functions.invoke as jest.Mock).mockResolvedValue({
+          data: { path: storedPath, contentType: "image/jpeg" },
+          error: null,
+        });
+        (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({
+          exists: true,
+          size: 1024,
+        });
+        (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValue("base64-image");
+        (decode as jest.Mock).mockReturnValue("decoded-image");
+
+        const result = await uploadProfilePhoto("file:///photo.jpg", userId);
+
+        expect(result).toEqual({ success: true, path: storedPath, url: signedUrl });
+        expect(randomUUID).not.toHaveBeenCalled();
+      } finally {
+        if (originalCrypto) {
+          Object.defineProperty(globalThis, "crypto", originalCrypto);
+        }
+      }
     });
 
     it("sends web blobs with the blob MIME type when the URI has no extension", async () => {
