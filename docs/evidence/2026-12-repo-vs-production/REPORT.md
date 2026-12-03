@@ -18,8 +18,9 @@ are not).
   but the repo's `04` is `04_production_core_hardening.sql`. A rebuild runs a
   different file from the one production ran.
 - **PR #29 is applied in production.** Both of its migrations are recorded in
-  production's migration history and their effects are live (see section 3). Unless
-  someone applied them by hand, merging to `main` applied them automatically.
+  production's migration history and their effects are live (see section 3). I did
+  not apply them by hand, so unless someone else with production access did, merging
+  to `main` applied them automatically.
 - **If PR #28 is merged and auto-applied, production does not change.** Its two new
   migrations are no-ops on production (checked object by object, section 4).
 - **New finding, now fixed in PR #28:** `clear_verification_submission()` failed
@@ -84,8 +85,9 @@ Evidence from production's `supabase_migrations.schema_migrations` and catalog:
 So PR #29 reached production. The repo's GitHub Actions never push migrations
 (`pm-app-ci.yml` only runs `db push --dry-run`, and only on manual dispatch), so
 it was either the **Supabase GitHub integration** or **someone applying it by hand**.
+I (Kirk) did not apply them by hand, which leaves the integration as the likely path unless someone else with production access did.
 
-To settle it (either is enough):
+To confirm it (either is enough):
 - Dashboard > Project Settings > Integrations > GitHub: check whether "Deploy to
   production" is on for `main`.
 - Or run the optional query in section 7 (shows who recorded each PR #29 version,
