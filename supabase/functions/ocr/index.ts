@@ -30,9 +30,11 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// Same 10 MB cap as profile photos (tickets #45/#46). The OCR provider plan may
-// accept less; larger files then fail at the provider with the generic OCR error.
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+// 1 MB: the OCR.space free plan rejects files over 1 MB, so a bigger file would
+// only fail later at the provider with the generic OCR error. The phone must
+// shrink ID photos below 1 MB before sending them (ticket #46 review). Raise
+// this only if the OCR plan changes.
+const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const OCR_PROVIDER_URL =
   Deno.env.get("OCR_PROVIDER_URL") || "https://api.ocr.space/parse/image";
 const OCR_LANGUAGE = Deno.env.get("OCR_LANGUAGE") || "eng";
@@ -315,8 +317,19 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Missing document file." }, 400);
     }
 
-    if (document.size <= 0 || document.size > MAX_DOCUMENT_BYTES) {
-      return jsonResponse({ error: "Document must be between 1 byte and 10 MB." }, 413);
+    if (document.size <= 0) {
+      return jsonResponse({ error: "The ID photo is empty. Take or choose the photo again." }, 400);
+    }
+
+    if (document.size > MAX_DOCUMENT_BYTES) {
+      return jsonResponse(
+        {
+          error: "The ID photo is too large to read. Use a photo under 1 MB.",
+          code: "document_too_large",
+          max_bytes: MAX_DOCUMENT_BYTES,
+        },
+        413,
+      );
     }
 
     await claimOcrAttempt(authToken);

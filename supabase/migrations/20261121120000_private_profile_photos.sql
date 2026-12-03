@@ -181,8 +181,26 @@ COMMENT ON FUNCTION public.can_view_profile_photo(TEXT) IS
   'Ticket #46: storage SELECT rule for profile-photos. Own photos, or listed photos of a discoverable or mutually matched member, never across a block.';
 
 -- Per-member upload limit for the ingest function (service role only).
--- Uses the storage_upload:profile-photos rows from public.rate_limit_rules
--- when that table exists (PR #30), otherwise 20 uploads per hour.
+--
+-- Counting method (one count per upload, PR #30's event model):
+-- - With PR #30 applied (public.rate_limit_events and
+--   public.assert_rate_limit_available exist), this function checks every
+--   enabled 'storage_upload:profile-photos' rule (beta: 20 per hour and 40 per
+--   day) and then records ONE event for p_user_id. It is called once per
+--   upload, after the size, type and metadata checks and right before the
+--   file is stored.
+-- - The ingest function stores the file with the service role, so the
+--   storage.objects row has no owner_id. PR #30's AFTER INSERT trigger
+--   (rate_limit_storage_upload) skips rows without an owner, and its
+--   RESTRICTIVE INSERT policy only applies to the authenticated role. So the
+--   same upload is never counted twice, and members have no direct INSERT
+--   policy on this bucket at all.
+-- - Events stay when a photo is deleted, so upload, delete, upload does not
+--   free the quota. If the storage write fails after the claim, that attempt
+--   still counts (fails closed).
+-- - Without PR #30 (merged out of order), it falls back to counting the
+--   member's files in the bucket with the same two windows (20 per hour,
+--   40 per day). Merge PR #30 first so the event model is used.
 CREATE OR REPLACE FUNCTION public.claim_profile_photo_ingest(p_user_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -190,24 +208,54 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+  c_action CONSTANT TEXT := 'storage_upload:profile-photos';
   v_rule RECORD;
   v_count INTEGER;
   v_oldest TIMESTAMPTZ;
+  v_longest_window INTEGER;
+  v_detail TEXT;
 BEGIN
   IF p_user_id IS NULL THEN
     RETURN jsonb_build_object('allowed', FALSE, 'retry_after_seconds', 60);
   END IF;
 
+  IF to_regclass('public.rate_limit_events') IS NOT NULL
+    AND to_regprocedure('public.assert_rate_limit_available(text,uuid,text)') IS NOT NULL
+  THEN
+    -- Same lock key as public.consume_rate_limit, so parallel uploads by one
+    -- member are checked and recorded one at a time.
+    PERFORM pg_advisory_xact_lock(hashtext('rate-limit:' || c_action || ':' || p_user_id::TEXT));
+
+    BEGIN
+      EXECUTE 'SELECT public.assert_rate_limit_available($1, $2, ''rpc'')'
+        USING c_action, p_user_id;
+    EXCEPTION WHEN SQLSTATE 'PT429' THEN
+      GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+      RETURN jsonb_build_object('allowed', FALSE)
+        || COALESCE(v_detail::JSONB, '{"retry_after_seconds": 60}'::JSONB);
+    END;
+
+    EXECUTE 'SELECT MAX(window_seconds) FROM public.rate_limit_rules WHERE action = $1 AND enabled'
+      INTO v_longest_window
+      USING c_action;
+
+    IF v_longest_window IS NOT NULL THEN
+      EXECUTE 'INSERT INTO public.rate_limit_events (user_id, action) VALUES ($1, $2)'
+        USING p_user_id, c_action;
+      EXECUTE 'DELETE FROM public.rate_limit_events WHERE user_id = $1 AND action = $2 '
+        || 'AND created_at < NOW() - make_interval(secs => $3)'
+        USING p_user_id, c_action, v_longest_window;
+    END IF;
+
+    RETURN jsonb_build_object('allowed', TRUE);
+  END IF;
+
+  -- Fallback without PR #30: count the member's stored files.
   PERFORM pg_advisory_xact_lock(hashtextextended('profile_photo_ingest:' || p_user_id::TEXT, 0));
 
-  FOR v_rule IN EXECUTE
-    CASE
-      WHEN to_regclass('public.rate_limit_rules') IS NOT NULL THEN
-        'SELECT window_seconds, max_count FROM public.rate_limit_rules '
-        || 'WHERE action = ''storage_upload:profile-photos'' AND enabled ORDER BY window_seconds'
-      ELSE
-        'SELECT 3600 AS window_seconds, 20 AS max_count'
-    END
+  FOR v_rule IN
+    SELECT * FROM (VALUES (3600, 20), (86400, 40)) AS r(window_seconds, max_count)
+    ORDER BY 1
   LOOP
     SELECT COUNT(*)::INTEGER, MIN(o.created_at)
     INTO v_count, v_oldest
@@ -219,6 +267,7 @@ BEGIN
     IF v_count >= v_rule.max_count THEN
       RETURN jsonb_build_object(
         'allowed', FALSE,
+        'action', c_action,
         'limit', v_rule.max_count,
         'window_seconds', v_rule.window_seconds,
         'retry_after_seconds', GREATEST(
@@ -237,7 +286,7 @@ REVOKE ALL ON FUNCTION public.claim_profile_photo_ingest(UUID) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.claim_profile_photo_ingest(UUID) TO service_role;
 
 COMMENT ON FUNCTION public.claim_profile_photo_ingest(UUID) IS
-  'Ticket #46: upload rate limit for the profile-photo-ingest Edge Function. Service role only.';
+  'Ticket #46: upload rate limit for the profile-photo-ingest Edge Function (PR #30 events: 20/hour, 40/day; one event per upload). Service role only.';
 
 -- profiles.photos write rule (client writes only; service role / SQL editor
 -- writes, e.g. the one-time URL rewrite, are not checked).

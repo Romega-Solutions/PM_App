@@ -130,11 +130,11 @@ describe("ocrService", () => {
     setOcrEndpoint("https://ocr.example.com/extract");
     (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({
       exists: true,
-      size: 7 * 1024 * 1024,
+      size: 1024 * 1024 + 1,
     });
 
     await expect(extractTextFromImage("file:///ids/passport.jpg")).rejects.toThrow(
-      "OCR could not read this document. Try a clearer photo.",
+      "The ID photo is too large to read. Use a photo under 1 MB.",
     );
     expect(supabase.auth.getSession).not.toHaveBeenCalled();
     expect(global.fetch).toBe(originalFetch);
