@@ -10,7 +10,11 @@ export type OCRResult = {
   fullText: string;
 };
 
-const MAX_OCR_DOCUMENT_BYTES = 6 * 1024 * 1024;
+// Matches the OCR Edge Function cap (OCR.space free plan: 1 MB per file).
+// The phone has to shrink ID photos below this before sending them.
+const MAX_OCR_DOCUMENT_BYTES = 1024 * 1024;
+const OCR_DOCUMENT_TOO_LARGE_ERROR =
+  "The ID photo is too large to read. Use a photo under 1 MB.";
 
 function asText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -75,9 +79,12 @@ async function assertReadableOcrDocument(uri: string): Promise<void> {
       const response = await fetch(uri);
       const blob = await response.blob();
       if (blob.size > MAX_OCR_DOCUMENT_BYTES) {
-        throw new Error("OCR could not read this document. Try a clearer photo.");
+        throw new Error(OCR_DOCUMENT_TOO_LARGE_ERROR);
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === OCR_DOCUMENT_TOO_LARGE_ERROR) {
+        throw error;
+      }
       throw new Error("OCR could not read this document. Try a clearer photo.");
     }
     return;
@@ -85,12 +92,12 @@ async function assertReadableOcrDocument(uri: string): Promise<void> {
 
   const fileInfo = await FileSystem.getInfoAsync(uri);
 
-  if (
-    !fileInfo.exists ||
-    (typeof fileInfo.size === "number" &&
-      fileInfo.size > MAX_OCR_DOCUMENT_BYTES)
-  ) {
+  if (!fileInfo.exists) {
     throw new Error("OCR could not read this document. Try a clearer photo.");
+  }
+
+  if (typeof fileInfo.size === "number" && fileInfo.size > MAX_OCR_DOCUMENT_BYTES) {
+    throw new Error(OCR_DOCUMENT_TOO_LARGE_ERROR);
   }
 }
 
@@ -187,7 +194,11 @@ function getFriendlyOcrError(status: number): string {
     return "Sign in again before verifying IDs.";
   }
 
-  if (status === 413 || status === 422) {
+  if (status === 413) {
+    return OCR_DOCUMENT_TOO_LARGE_ERROR;
+  }
+
+  if (status === 422) {
     return "OCR could not read this document. Try a clearer photo.";
   }
 
