@@ -625,8 +625,17 @@ const requiredFiles = [
       "VERIFICATION_SIGN_IN_ERROR",
       "VERIFICATION_UPLOAD_ERROR",
       "VERIFICATION_SUBMIT_ERROR",
-      "MAX_VERIFICATION_IMAGE_BYTES",
+      "sanitizePhotoForUpload",
       "First name needs manual review",
+    ],
+  },
+  {
+    path: "src/services/privateImageUpload.ts",
+    markers: [
+      "MAX_PHOTO_UPLOAD_BYTES = 10 * 1024 * 1024",
+      "expo-image-manipulator",
+      "SaveFormat.JPEG",
+      "JPEG, PNG, WebP, or HEIC",
     ],
   },
   {
