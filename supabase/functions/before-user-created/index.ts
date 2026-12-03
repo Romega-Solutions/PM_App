@@ -288,8 +288,12 @@ async function lookupIpinfoLite(ip: string): Promise<GeoLookup> {
 }
 
 function configuredProvider(): GeoProvider {
+  // Duane chose IPQS for beta, so it is the default when the setting is unset.
+  // Without GEO_IPQS_API_KEY the lookup is "not_configured" and sign-up still
+  // goes through (fail-open). "none" turns lookups off on purpose.
   const value = env("GEO_SIGNAL_PROVIDER").toLowerCase();
-  return value === "ipqs" || value === "ipinfo_lite" ? value : "none";
+  if (value === "ipinfo_lite" || value === "none") return value;
+  return "ipqs";
 }
 
 async function lookup(provider: GeoProvider, ip: string | null): Promise<GeoLookup> {

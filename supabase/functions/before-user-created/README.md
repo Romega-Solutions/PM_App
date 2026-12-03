@@ -53,7 +53,7 @@ Secrets (Supabase → Edge Functions → Secrets). **Names only; values are set 
 | Name | Needed | Notes |
 |---|---|---|
 | `BEFORE_USER_CREATED_HOOK_SECRET` | yes | `v1,whsec_<base64>` generated in Dashboard → Authentication → Hooks. Same value in the hook config and the function secret. |
-| `GEO_SIGNAL_PROVIDER` | yes | `ipqs` (recommended for beta), `ipinfo_lite`, or `none` |
+| `GEO_SIGNAL_PROVIDER` | no | defaults to `ipqs` (Duane's choice for beta). `ipinfo_lite` = country only; `none` = lookups off |
 | `GEO_IPQS_API_KEY` | if `ipqs` | placeholder name until Duane confirms the real one |
 | `GEO_IPINFO_TOKEN` | if `ipinfo_lite` | placeholder name until Duane confirms the real one |
 | `GEO_BLOCK_VPN_SIGNUPS` | no | default off. `true` = reject VPN/proxy/Tor (never mobile carrier IPs). Only if Duane chooses it. |
@@ -86,6 +86,22 @@ A non-2xx status from the hook makes Supabase Auth answer a generic 500
 ("Unexpected status code returned from hook: 403"), proved locally. With 200 +
 error body the client gets HTTP 403 and the message. The PM_App sign-up screen
 currently maps any sign-up error to its generic message.
+
+## Retention (weekly clean-up)
+
+Migration `20261204090000_schedule_signup_signal_cleanup.sql` schedules two
+`pg_cron` jobs (Sundays 18:00 / 18:05 UTC = Mondays 02:00 Manila):
+
+| Job | Function | Deletes |
+|---|---|---|
+| `signup-signals-purge-old` | `purge_old_signup_signals('90 days')` | every row older than 90 days |
+| `signup-signals-purge-orphans` | `purge_orphan_signup_signals('7 days')` | rows older than 7 days whose account was never created (blocked/failed) or was deleted |
+
+Both are `SECURITY DEFINER`, `search_path = ''`, executable by `service_role`
+only. If `pg_cron` is not available the migration skips scheduling with a
+NOTICE; then run both functions weekly by hand (SQL editor). Check the jobs with
+`select jobname, schedule, active from cron.job;` and runs with
+`select * from cron.job_run_details order by start_time desc limit 10;`.
 
 ## Limits
 

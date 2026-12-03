@@ -15,6 +15,7 @@ Plan source: *PinayMate — 6-week production-readiness plan (Nov 2026)*, sectio
 | Function config | `supabase/config.toml` → `[functions.before-user-created] verify_jwt = false` |
 | App helper (no UI change) | `src/features/auth/api/signupSignalApi.ts` + test |
 | Local proof SQL | `supabase/tests/07_signup_signal_proof.sql` (local only, rolls back) |
+| Retention + weekly jobs (Dec 4) | `supabase/migrations/20261204090000_schedule_signup_signal_cleanup.sql`, proof `supabase/tests/08_signup_signal_retention_proof.sql` |
 
 Flow: app → Supabase Auth `/signup` (or OAuth callback) → **Before User Created hook** → this Edge Function → vendor lookup on `metadata.ip_address` → `record_signup_signal()` → `{}` (allow).
 
@@ -40,7 +41,7 @@ How the IPQS column was checked: ipqualityscore.com serves a Cloudflare bot chec
 
 Correction to the plan doc: the plan says "IPinfo Lite is free and flags VPNs and proxies". IPinfo's current pricing page marks Privacy Detection as **not included** in Lite; it starts at Core.
 
-**Recommendation for beta: IPQS free** (`GEO_SIGNAL_PROVIDER=ipqs`). It is the only free option that gives the VPN/proxy signal the plan asks for, plus California (region) and the mobile-carrier flag we need to avoid punishing carrier NAT. The hook calls the vendor only on account creation, so 1,000/month covers closed beta. If the IPQS terms rule out commercial use, or the quota runs out, switch the secret to `ipinfo_lite`: country stays available (unlimited), VPN flags become NULL, and nothing else changes. Both providers are already implemented and tested against a stub.
+**Decided (Dec 4, Sir Duane): IPQS free plan, VPN-only block OFF for beta.** `ipqs` is now the default provider. Original recommendation: **IPQS free** (`GEO_SIGNAL_PROVIDER=ipqs`). It is the only free option that gives the VPN/proxy signal the plan asks for, plus California (region) and the mobile-carrier flag we need to avoid punishing carrier NAT. The hook calls the vendor only on account creation, so 1,000/month covers closed beta. If the IPQS terms rule out commercial use, or the quota runs out, switch the secret to `ipinfo_lite`: country stays available (unlimited), VPN flags become NULL, and nothing else changes. Both providers are already implemented and tested against a stub.
 
 ## 3. Vercel `x-vercel-ip-country`: why it is not used yet
 
@@ -107,6 +108,7 @@ Stack: own local Supabase `geo48` (ports 567xx) from a scratch copy = main + PR 
 | 7 | `07_signup_signal_proof.sql` | PASS: no anon/authenticated table access, RLS forced, EXECUTE grants, `search_path=""`, writer normalisation, orphan purge, own-row scoping |
 | 8 | `04_safety_smoke_test.sql` (PR #28 copy) and `05_release_preflight_audit.sql` | PASS (main's own 04 fails on the known `open`/`pending` assertion that PR #28 fixes) |
 | 9 | `npm run check:local-quality` | see PR |
+| 10 | Dec 4 rebuild on current main + PR #28 fixes: `08_signup_signal_retention_proof.sql` | PASS: 91-day row deleted, 89-day kept; 8-day orphan and deleted-account rows purged, 6-day orphan kept; both weekly jobs in `cron.job` (pg_cron 1.6.4); re-running the migration is safe. 07, 04, 05 still PASS. Raw: `proof/08_retention_cleanup.txt` |
 
 ## 8. Left to verify on preview / production (needs Duane)
 
@@ -116,7 +118,7 @@ Stack: own local Supabase `geo48` (ports 567xx) from a scratch copy = main + PR 
 4. One real sign-up from a PH IP and one through a VPN; check the `signup_signals` rows. Mind the built-in email limit (about 2/hour).
 5. Confirm the real (non-local) Auth version also maps a 200 + error body to HTTP 403, if hard-block is ever turned on.
 6. When social sign-in lands: one Google sign-up on preview to confirm the hook fires and `auth_provider = google`.
-7. Schedule `purge_orphan_signup_signals()` (or run it weekly by hand) and agree a retention period.
+7. ~~Agree a retention period~~ Done (Dec 4, Sir Duane's review): 90 days, plus the 7-day deleted-account rule, both weekly via `pg_cron` (migration `20261204090000`). After applying, check `cron.job` shows the two `signup-signals-*` jobs and, after the first Sunday, `cron.job_run_details`.
 
 ## 9. Honest limits
 
