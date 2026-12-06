@@ -75,7 +75,7 @@ Patterns behind it:
 
 1. **Create account:** email, password and the terms line. Email verification stays, because it's a system step.
 2. **About you:** first name, birthday, who you are (the wording waits for Sir Robbie and Sir Duane), city.
-3. **Photos:** at least 2.
+3. **Photos:** at least 3 (the profile-completion trigger counts 3).
 4. **Looking for:** your goal and an age range.
 5. **You're in:** "You're hidden from others until you're verified." Two buttons: **Get verified** and **Later**.
 

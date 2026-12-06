@@ -1,6 +1,6 @@
 /**
  * Sign-up step 3 of 5: Photos (redesign, Dec 2026).
- * A grid of up to 6 photos; at least 2 to continue. Library or camera.
+ * A grid of up to 6 photos; at least 3 to continue. Library or camera.
  * Upload, review and removal still go through useProfilePhotos.
  */
 import type { UserType } from "@/src/features/auth/api/authApi";
@@ -11,7 +11,7 @@ import React, { useCallback, useEffect } from "react";
 import { ActivityIndicator, Alert, Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useProfilePhotos } from "../hooks/useProfilePhotos";
 
-const MIN_PHOTOS = 2;
+const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 6;
 
 export default function AccountProfilePhotosScreen() {
@@ -68,7 +68,7 @@ export default function AccountProfilePhotosScreen() {
     <SetupStep
       step={3}
       title="Add photos"
-      intro="Add at least 2 clear, recent photos of you."
+      intro="Add at least 3 clear, recent photos of you."
       onBack={() => router.back()}
       actionLabel={needed > 0 ? `Add ${needed} more` : "Continue"}
       onAction={handleNext}

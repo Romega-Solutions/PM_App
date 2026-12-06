@@ -8,7 +8,7 @@ export default function ProfileLayout() {
         headerShown: false,
         animation: "slide_from_right",
         contentStyle: {
-          backgroundColor: "#340839",
+          backgroundColor: "#FFF7FB", // color.bg (redesign, light)
         },
       }}
     >

@@ -13,3 +13,20 @@ export function formatRelationshipGoal(value?: string | null): string | null {
   if (!key) return null;
   return RELATIONSHIP_GOAL_LABELS[key] ?? value!.trim();
 }
+
+export const RELATIONSHIP_GOAL_OPTIONS = ["long-term", "marriage", "dating", "friendship"].map((value) => ({
+  value,
+  label: RELATIONSHIP_GOAL_LABELS[value],
+}));
+
+// Maps a stored value or an older display label ("serious relationship",
+// "genuine connection", "still deciding") to one of the four stored values.
+export function toRelationshipGoalValue(value?: string | null): string | null {
+  const text = value?.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  if (!text) return null;
+  if (text.includes("marriage")) return "marriage";
+  if (text.includes("friend")) return "friendship";
+  if (text.includes("long") || text.includes("serious")) return "long-term";
+  if (/dating|casual|genuine|connection|not sure|still deciding/.test(text)) return "dating";
+  return null;
+}

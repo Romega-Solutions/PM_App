@@ -201,10 +201,9 @@ const requiredFiles = [
   },
   {
     path: "app/(main)/profile-settings/notifications.tsx",
+    // Redesign (Dec 6): toggles on the kit; delivery sentences stay.
     markers: [
-      "LaunchStateNotice",
-      "notification-settings-launch-state-notice",
-      "Notification controls",
+      "ToggleRow",
       "Push and email delivery depend on your device settings",
       "Delivery depends on your device and contact settings",
     ],
@@ -680,13 +679,8 @@ const requiredFiles = [
   {
     path: "app/(main)/profile-settings/privacy.tsx",
     markers: [
-      "LaunchStateNotice",
-      "privacy-settings-launch-state-notice",
+      "ToggleRow",
       "settingsLoadError",
-      "privacy preferences",
-      "current app access, safety review, and support process",
-      "Profile visibility, read receipts, and account deletion requests follow",
-      "Toggles are locked until PinayMate loads your saved privacy",
       "savingSetting !== null",
       "Your profile is hidden",
       "support may contact you before closing the request",
@@ -697,16 +691,15 @@ const requiredFiles = [
     markers: [
       "Support by email",
       "PinayMate support is email-first",
-      "not emergency service, live chat, or instant moderation",
+      "not emergency service, live chat, or instant",
       "Do not send passwords, payment details, ID documents, or private message screenshots by email",
     ],
   },
   {
     path: "app/(main)/profile-settings/about.tsx",
     markers: [
-      "Connection with more context",
-      "shared values, profile clarity",
-      "Verification review",
+      "know each other as equals",
+      "not a marriage or introduction agency",
     ],
   },
   {

@@ -4,9 +4,8 @@
  * Discovery preferences later. Saving still goes through usePreferences.
  */
 import type { UserType } from "@/src/features/auth/api/authApi";
-import { AppText, Chip, IconButton, SetupStep, color, radius, space } from "@/src/ui";
+import { AppText, Chip, SetupStep, Stepper, space } from "@/src/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Minus, Plus } from "lucide-react-native";
 import React, { useEffect } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { usePreferences } from "../hooks/usePreferences";
@@ -21,39 +20,6 @@ const GOAL_OPTIONS = [
   { label: "A genuine connection", value: "dating" },
   { label: "Friendship first", value: "friendship" },
 ];
-
-type AgeStepperProps = {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-};
-
-function AgeStepper({ label, value, min, max, onChange }: AgeStepperProps) {
-  return (
-    <View style={styles.stepper} accessible={false}>
-      <AppText variant="smallStrong" tone="secondary">
-        {label}
-      </AppText>
-      <View style={styles.stepperRow}>
-        <IconButton
-          label={`${label}: one year younger`}
-          icon={<Minus size={20} color={value <= min ? color.textMuted : color.text} />}
-          onPress={() => onChange(Math.max(min, value - 1))}
-        />
-        <AppText variant="heading" style={styles.stepperValue} accessibilityLabel={`${label} ${value}`}>
-          {String(value)}
-        </AppText>
-        <IconButton
-          label={`${label}: one year older`}
-          icon={<Plus size={20} color={value >= max ? color.textMuted : color.text} />}
-          onPress={() => onChange(Math.min(max, value + 1))}
-        />
-      </View>
-    </View>
-  );
-}
 
 export default function PreferencesScreen() {
   const router = useRouter();
@@ -114,14 +80,14 @@ export default function PreferencesScreen() {
           Age range
         </AppText>
         <View style={styles.range}>
-          <AgeStepper
+          <Stepper
             label="From"
             value={form.ageMin}
             min={MIN_AGE}
             max={form.ageMax}
             onChange={(value) => setField("ageMin", value)}
           />
-          <AgeStepper
+          <Stepper
             label="To"
             value={form.ageMax}
             min={form.ageMin}
@@ -138,16 +104,4 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   range: { flexDirection: "row", gap: space.md },
-  stepper: {
-    flex: 1,
-    gap: space.xs,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.surface,
-    alignItems: "center",
-  },
-  stepperRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
-  stepperValue: { minWidth: 32, textAlign: "center" },
 });

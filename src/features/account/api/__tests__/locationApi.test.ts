@@ -48,6 +48,8 @@ describe("locationApi", () => {
       location_coordinates: { lat: 14.5547, lng: 121.0244 },
       location_timestamp: expect.any(String),
       location_completed: true,
+      // A typed (manual) city also fills `city` for the profile-completion trigger
+      city: "Makati ".repeat(30).trim().slice(0, 120),
     });
     expect(eq).toHaveBeenCalledWith("id", "user-123");
   });

@@ -197,54 +197,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "app/(main)/profile-settings/privacy.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "privacy-settings-launch-state-notice",
-      "Privacy controls",
-      "privacy preferences",
-      "current app access, safety review, and support process",
-      "Profile visibility, read receipts, and account deletion requests follow",
-      "Toggles are locked until PinayMate loads your saved privacy",
-      "Your profile is hidden",
-      "Account deletion is reviewed",
-      "support",
-      "may contact you before closing the request",
-      "Request Account Deletion",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/notifications.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "notification-settings-launch-state-notice",
-      "Notification controls",
-      "Push and email delivery depend on your device settings",
-      "Delivery depends on your device and contact settings",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/help.tsx",
-    markers: [
-      "Support by email",
-      "PinayMate support is email-first",
-      "not emergency service, live chat, or instant moderation",
-      "Do not send passwords",
-      "payment details, ID documents, or private message screenshots by",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/about.tsx",
-    markers: [
-      "Filipinas and people from abroad get to know each other as equals",
-      "Connection with more context",
-      "shared values, profile clarity",
-      "Privacy and safety controls",
-      "Verification review",
-      "Meaningful connections",
-    ],
-  },
-  {
     path: "docs/testing/PRODUCT_DESIGN_QA_STANDARD.md",
     markers: [
       "PinayMate Product Design QA Standard",
@@ -327,6 +279,8 @@ const redesignKitFiles = [
   "src/ui/ActionSheet.tsx",
   "src/ui/Notice.tsx",
   "src/ui/SetupStep.tsx",
+  "src/ui/ToggleRow.tsx",
+  "src/ui/Stepper.tsx",
 ];
 
 // path -> behaviour markers that must stay in the rebuilt screen
@@ -381,7 +335,7 @@ const redesignedScreens = [
   },
   {
     path: "src/features/account/screens/AccountProfilePhotosScreen.tsx",
-    markers: ["step={3}", "MIN_PHOTOS = 2", "useProfilePhotos", "/(auth)/account-setup/preferences"],
+    markers: ["step={3}", "MIN_PHOTOS = 3", "useProfilePhotos", "/(auth)/account-setup/preferences"],
   },
   {
     path: "src/features/account/screens/PreferencesScreen.tsx",
@@ -400,6 +354,32 @@ const redesignedScreens = [
     // Get verified: private review, approval not automatic, a badge is not a safety promise.
     path: "src/features/account/screens/VerificationUploadScreen.tsx",
     markers: ["useVerificationUpload", "Only our review team sees these", "once it's approved", "not their intentions"],
+  },
+  {
+    // Settings rebuilt Dec 6: controls kept, intro paragraphs gone.
+    path: "app/(main)/profile-settings/privacy.tsx",
+    markers: ["ToggleRow", "Your profile is hidden", "Account deletion is reviewed", "may contact you before closing the request", "Request Account Deletion", "does not instantly delete"],
+  },
+  {
+    path: "app/(main)/profile-settings/notifications.tsx",
+    markers: ["ToggleRow", "Push notifications", "Email updates"],
+  },
+  {
+    path: "app/(main)/profile-settings/help.tsx",
+    markers: ["Support by email", "PinayMate support is email-first", "not emergency service, live chat, or instant", "Do not send passwords", "contact local emergency services first"],
+  },
+  {
+    // Positioning sentence is legal-sensitive (Sir Robbie, Sir Duane).
+    path: "app/(main)/profile-settings/about.tsx",
+    markers: ["Filipinas and people from abroad get to", "know each other as equals", "not a marriage or introduction agency", "/(auth)/terms", "/(auth)/privacy"],
+  },
+  {
+    path: "app/(main)/profile-settings/preferences.tsx",
+    markers: ["Stepper", "RELATIONSHIP_GOAL_OPTIONS", "accountApi.savePreferences", "saveDemoMatchPreferences", "Matches aren't guaranteed."],
+  },
+  {
+    path: "src/features/profile/screens/EditProfileScreen.tsx",
+    markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
   },
 ];
 

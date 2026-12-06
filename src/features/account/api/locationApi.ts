@@ -82,6 +82,8 @@ export async function saveLocation(payload: SavedLocation): Promise<{ ok: true; 
         location_coordinates: record.coordinates,
         location_timestamp: record.timestamp,
         location_completed: true,
+        // A typed city also fills `city`, so the profile-completion trigger counts the location
+        ...(record.locationType === "manual" && record.locationName ? { city: record.locationName } : {}),
       })
       .eq('id', user.id);
 
