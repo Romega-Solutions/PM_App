@@ -29,15 +29,16 @@ export const color = {
 } as const;
 
 export const font = {
-  display: "HelloParis-Bold", // screen titles and names only
+  display: "HelloParis-Bold", // names only; all caps, so never for sentences
   displayRegular: "HelloParis-Medium",
+  serif: "Lora-Bold", // screen titles, like the website's hero headline
   body: "DMSans-Regular",
   bodyMedium: "DMSans-Medium",
   bodyStrong: "DMSans-SemiBold",
 } as const;
 
 export const type = {
-  title: { fontFamily: font.display, fontSize: 28, lineHeight: 34 },
+  title: { fontFamily: font.serif, fontSize: 28, lineHeight: 34 },
   heading: { fontFamily: font.bodyStrong, fontSize: 20, lineHeight: 26 }, // Hello Paris is all caps; keep it to titles and names
   name: { fontFamily: font.display, fontSize: 26, lineHeight: 32 },
   body: { fontFamily: font.body, fontSize: 16, lineHeight: 24 },

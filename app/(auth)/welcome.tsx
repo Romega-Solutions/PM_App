@@ -67,30 +67,36 @@ export default function Welcome() {
           accessibilityLabel="PinayMate logo"
         />
         <AppText variant="title" align="center">
-          Real people. Shared values.
+          Real people.{"\n"}Shared values.
         </AppText>
         <AppText tone="secondary" align="center">
-          A bridge between the Philippines and the world.
+          A bridge between the Philippines{"\n"}and the world.
         </AppText>
       </View>
 
-      <View style={styles.legal}>
-        <AppText variant="caption" tone="muted" align="center">
-          By continuing, you agree to our
+      <AppText variant="caption" tone="muted" align="center" style={styles.legal}>
+        By continuing, you agree to our{" "}
+        <AppText
+          variant="caption"
+          tone="accent"
+          accessibilityRole="link"
+          onPress={() => router.push("/(auth)/terms")}
+          style={styles.link}
+        >
+          Terms
+        </AppText>{" "}
+        and{" "}
+        <AppText
+          variant="caption"
+          tone="accent"
+          accessibilityRole="link"
+          onPress={() => router.push("/(auth)/privacy")}
+          style={styles.link}
+        >
+          Privacy Policy
         </AppText>
-        <View style={styles.legalRow}>
-          <Button label="Terms" variant="ghost" onPress={() => router.push("/(auth)/terms")} fullWidth={false} />
-          <AppText variant="caption" tone="muted">
-            and
-          </AppText>
-          <Button
-            label="Privacy Policy"
-            variant="ghost"
-            onPress={() => router.push("/(auth)/privacy")}
-            fullWidth={false}
-          />
-        </View>
-      </View>
+        .
+      </AppText>
     </Screen>
   );
 }
@@ -107,8 +113,8 @@ const styles = StyleSheet.create({
   },
   photo: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
   logo: { width: 120, height: 64 },
-  legal: { alignItems: "center", marginTop: space.lg },
-  legalRow: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  legal: { marginTop: space.xl },
+  link: { textDecorationLine: "underline" },
   actions: { gap: space.sm },
   preview: { alignItems: "center", marginTop: space.xs },
   previewRow: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap" },
