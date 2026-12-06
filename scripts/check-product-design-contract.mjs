@@ -23,13 +23,10 @@ const requiredFiles = [
   {
     path: "app/index.tsx",
     markers: [
+      // Light loading screen (Dec 6): logo on Banig paper, same as the native splash.
       "PinayMate logo",
-      "PinayMate",
-      "Real people. Meaningful connections.",
       "Preparing PinayMate",
-      "maxFontSizeMultiplier",
-      "semanticColors.primary",
-      "colors.dalisay[950]",
+      "color.bg",
       "Redirect",
       "\"/(auth)/welcome\"",
     ],
