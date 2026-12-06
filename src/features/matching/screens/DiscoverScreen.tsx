@@ -18,7 +18,7 @@ import { blockUser } from "@/src/features/safety/api/safetyApi";
 import { useRouter } from "expo-router";
 import { Flag, SlidersHorizontal, UserX } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import {
   ActionSheet,
   BLOCK_LABEL,
@@ -83,6 +83,8 @@ function convertDBProfileToDisplay(dbProfile: DBProfile): ProfileCardData {
   };
 }
 
+const NO_IDS: string[] = [];
+
 function isSeedDisplayProfile(profile: ProfileCardData): boolean {
   return Boolean(profile.isSeedProfile || isSeedProfileId(profile.id));
 }
@@ -136,9 +138,9 @@ export const DiscoverScreen: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [matchedProfile, setMatchedProfile] = useState<MatchedProfile | null>(null);
 
-  const passedSeedProfileIds = useDemoMatchingStore((state) => state.passedProfileIds || []);
-  const matchedSeedProfileIds = useDemoMatchingStore((state) => state.matchedProfileIds || []);
-  const hiddenSeedProfileIds = useDemoMatchingStore((state) => state.hiddenProfileIds || []);
+  // Only hidden ids are watched: Report (a modal) hides a seed profile from outside
+  // this screen. Like and pass remove the card here, so they need no reload.
+  const hiddenSeedProfileIds = useDemoMatchingStore((state) => state.hiddenProfileIds || NO_IDS);
   const recordSeedPass = useDemoMatchingStore((state) => state.recordPass);
   const recordSeedMatch = useDemoMatchingStore((state) => state.recordMatch);
   const hideSeedProfile = useDemoMatchingStore((state) => state.hideProfile);
@@ -147,6 +149,12 @@ export const DiscoverScreen: React.FC = () => {
   const currentProfile = profiles[currentIndex] || null;
 
   const getVisibleSeedProfiles = useCallback(() => {
+    // Read the ids at load time instead of subscribing, so a seed like or pass
+    // doesn't rerun the whole load (spinner, refetch, back to the first card).
+    const demoMatching = useDemoMatchingStore.getState();
+    const passedProfileIds = demoMatching.passedProfileIds || NO_IDS;
+    const matchedProfileIds = demoMatching.matchedProfileIds || NO_IDS;
+    const hiddenProfileIds = demoMatching.hiddenProfileIds || NO_IDS;
     const demoPreferences = getDemoMatchPreferences();
     const minAge = Number.parseInt(demoPreferences.ageMin, 10);
     const maxAge = Number.parseInt(demoPreferences.ageMax, 10);
@@ -154,15 +162,26 @@ export const DiscoverScreen: React.FC = () => {
 
     return getSeedProfiles(demoUserType).filter(
       (profile) =>
-        !passedSeedProfileIds.includes(profile.id) &&
-        !matchedSeedProfileIds.includes(profile.id) &&
-        !hiddenSeedProfileIds.includes(profile.id) &&
+        !passedProfileIds.includes(profile.id) &&
+        !matchedProfileIds.includes(profile.id) &&
+        !hiddenProfileIds.includes(profile.id) &&
         (!Number.isFinite(minAge) || profile.age >= minAge) &&
         (!Number.isFinite(maxAge) || profile.age <= maxAge) &&
         (!relationshipGoal ||
           normalizeRelationshipGoal(profile.relationshipGoal) === relationshipGoal),
     );
-  }, [demoUserType, hiddenSeedProfileIds, matchedSeedProfileIds, passedSeedProfileIds]);
+  }, [demoUserType]);
+
+  // A seed profile hidden elsewhere (Report) leaves the feed without a reload.
+  useEffect(() => {
+    if (hiddenSeedProfileIds.length === 0) return;
+    setProfiles((current) => {
+      const next = current.filter(
+        (profile) => !(isSeedDisplayProfile(profile) && hiddenSeedProfileIds.includes(profile.id)),
+      );
+      return next.length === current.length ? current : next;
+    });
+  }, [hiddenSeedProfileIds]);
 
   const scrollToTop = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -323,7 +342,7 @@ export const DiscoverScreen: React.FC = () => {
     });
   }, [currentProfile, router]);
 
-  const handleBlock = useCallback(async () => {
+  const runBlock = useCallback(async () => {
     if (!currentProfile || actionPending) return;
 
     if (isSeedDisplayProfile(currentProfile)) {
@@ -348,6 +367,21 @@ export const DiscoverScreen: React.FC = () => {
       setActionPending(false);
     }
   }, [actionPending, currentProfile, hideSeedProfile, moveToNextProfile, removeSeedProfile]);
+
+  // Ask first, like Block in a chat. Alert.alert does nothing on web, so web uses window.confirm.
+  const handleBlock = useCallback(() => {
+    if (!currentProfile || actionPending) return;
+    const title = `Block ${currentProfile.name}?`;
+    const message = "You won't see each other again.";
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(`${title} ${message}`)) void runBlock();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel" },
+      { text: BLOCK_LABEL, style: "destructive", onPress: () => void runBlock() },
+    ]);
+  }, [actionPending, currentProfile, runBlock]);
 
   const handleMessageMatch = useCallback(() => {
     const profile = matchedProfile;
