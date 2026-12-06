@@ -52,20 +52,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/account/screens/VerificationUploadScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "verification-upload-launch-state-notice",
-      "Private review, not instant approval",
-      "approval is not automatic",
-      "does not guarantee another member is safe",
-      "Skipping does not block account setup",
-      "verified badge appears only after approval",
-      "Submitting files does not automatically approve a verified badge",
-      "Skipping verification does not block setup",
-    ],
-  },
-  {
     path: "app/(auth)/verify-phone.tsx",
     markers: [
       "Continue with email verification",
@@ -259,16 +245,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/profile/screens/ProfileScreen.tsx",
-    markers: [
-      "Profile access",
-      "loads from your account",
-      "Discovery and connection features",
-      "privacy settings, review status",
-      "review status, and available app access",
-    ],
-  },
-  {
     path: "docs/testing/PRODUCT_DESIGN_QA_STANDARD.md",
     markers: [
       "PinayMate Product Design QA Standard",
@@ -414,6 +390,16 @@ const redesignedScreens = [
   {
     path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
     markers: ["step={5}", "GET_VERIFIED_TITLE", "You're hidden from others until you're verified.", "verification-upload"],
+  },
+  {
+    // Rebuilt Dec 6: one Get verified card until verified, settings as one list.
+    path: "src/features/profile/screens/ProfileScreen.tsx",
+    markers: ["GET_VERIFIED_TITLE", "GET_VERIFIED_BODY", "isVerified", "ProfileView", "handleLogout", "/(main)/profile-settings/privacy"],
+  },
+  {
+    // Get verified: private review, approval not automatic, a badge is not a safety promise.
+    path: "src/features/account/screens/VerificationUploadScreen.tsx",
+    markers: ["useVerificationUpload", "Only our review team sees these", "once it's approved", "not their intentions"],
   },
 ];
 

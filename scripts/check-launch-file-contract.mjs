@@ -38,14 +38,7 @@ const requiredFiles = [
   },
   {
     path: "src/features/account/screens/VerificationUploadScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "verification-upload-launch-state-notice",
-      "Review-based verification",
-      "Skipping does not block account setup",
-      "verified badge appears only after approval",
-      "Submitting files does not automatically approve a verified badge",
-    ],
+    markers: ["useVerificationUpload", "once it's approved", "not their intentions"],
   },
   {
     path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
@@ -718,11 +711,7 @@ const requiredFiles = [
   },
   {
     path: "src/features/profile/screens/ProfileScreen.tsx",
-    markers: [
-      "Profile access",
-      "Discovery and connection features",
-      "review status, and available app access",
-    ],
+    markers: ["GET_VERIFIED_TITLE", "handleLogout", "is_verified"],
   },
   {
     path: "src/features/matching/screens/DiscoverScreen.tsx",

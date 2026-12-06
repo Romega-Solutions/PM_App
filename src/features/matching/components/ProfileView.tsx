@@ -12,7 +12,7 @@ const MAX_EXTRA_PHOTOS = 3;
 
 type ProfileViewProps = {
   profile: ProfileCardData;
-  onMore: () => void; // opens the ⋯ menu (Report, Block)
+  onMore?: () => void; // opens the ⋯ menu (Report, Block); left out when previewing your own profile
 };
 
 function cityOnly(location: string): string {
@@ -55,12 +55,14 @@ export function ProfileView({ profile, onMore }: ProfileViewProps) {
             </View>
             <AppText tone="onInverse">{cityOnly(profile.location)}</AppText>
           </View>
-          <IconButton
-            filled
-            label={`More options for ${profile.name}`}
-            icon={<MoreHorizontal size={22} color={color.onInverse} />}
-            onPress={onMore}
-          />
+          {onMore ? (
+            <IconButton
+              filled
+              label={`More options for ${profile.name}`}
+              icon={<MoreHorizontal size={22} color={color.onInverse} />}
+              onPress={onMore}
+            />
+          ) : null}
         </View>
       </PhotoFrame>
 
