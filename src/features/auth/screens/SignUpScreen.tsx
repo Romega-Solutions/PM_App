@@ -169,23 +169,29 @@ function SignUpScreen() {
         />
       </View>
 
-      <View style={styles.terms}>
-        <AppText variant="small" tone="secondary">
-          By creating an account you agree to the
+      <AppText variant="small" tone="secondary">
+        By creating an account you agree to the{" "}
+        <AppText
+          variant="small"
+          tone="accent"
+          accessibilityRole="link"
+          onPress={() => router.push("/(auth)/terms")}
+          style={styles.link}
+        >
+          Terms
+        </AppText>{" "}
+        and{" "}
+        <AppText
+          variant="small"
+          tone="accent"
+          accessibilityRole="link"
+          onPress={() => router.push("/(auth)/privacy")}
+          style={styles.link}
+        >
+          Privacy Policy
         </AppText>
-        <View style={styles.termsLinks}>
-          <Button label="Terms" variant="ghost" onPress={() => router.push("/(auth)/terms")} style={styles.inlineAction} />
-          <AppText variant="small" tone="secondary">
-            and
-          </AppText>
-          <Button
-            label="Privacy Policy"
-            variant="ghost"
-            onPress={() => router.push("/(auth)/privacy")}
-            style={styles.inlineAction}
-          />
-        </View>
-      </View>
+        .
+      </AppText>
     </SetupStep>
   );
 }
@@ -194,8 +200,7 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   chips: { flexDirection: "row", gap: space.sm },
   inlineAction: { alignSelf: "flex-start", paddingHorizontal: 0, minHeight: 44 },
-  terms: { gap: 0 },
-  termsLinks: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  link: { textDecorationLine: "underline" },
 });
 
 export default SignUpScreen;
