@@ -1,0 +1,44 @@
+import React, { useState } from "react";
+import { Image, ImageSourcePropType, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import AppText from "./AppText";
+import { color, radius } from "./tokens";
+
+export type PhotoFrameProps = {
+  source?: ImageSourcePropType | null;
+  alt: string;
+  aspectRatio?: number; // width / height; profile photos are 4:5
+  children?: React.ReactNode; // overlay content, e.g. name and city on the first photo
+  style?: StyleProp<ViewStyle>;
+};
+
+export default function PhotoFrame({ source, alt, aspectRatio = 4 / 5, children, style }: PhotoFrameProps) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <View style={[styles.frame, { aspectRatio }, style]}>
+      {source && !failed ? (
+        <Image
+          source={source}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessible
+          accessibilityLabel={alt}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <View style={styles.empty}>
+          <AppText variant="small" tone="muted">
+            Photo unavailable
+          </AppText>
+        </View>
+      )}
+      {children ? <View style={styles.overlay}>{children}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { width: "100%", borderRadius: radius.lg, overflow: "hidden", backgroundColor: color.surface },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center" },
+  overlay: { position: "absolute", left: 0, right: 0, bottom: 0 },
+});

@@ -416,6 +416,36 @@ const forbiddenPatterns = [
   },
 ];
 
+// Redesign rules (docs/design/app-redesign-plan.md, Dec 2026).
+// Rebuilt screens are checked for behaviour, not for exact sentences. When a screen is
+// rebuilt on the src/ui kit, add it here and remove its sentence markers from requiredFiles.
+const redesignKitFiles = [
+  "src/ui/tokens.ts",
+  "src/ui/copy.ts",
+  "src/ui/index.ts",
+  "src/ui/Screen.tsx",
+  "src/ui/Header.tsx",
+  "src/ui/Button.tsx",
+  "src/ui/ActionSheet.tsx",
+  "src/ui/Notice.tsx",
+];
+
+// path -> behaviour markers that must stay in the rebuilt screen
+const redesignedScreens = [
+  // { path: "src/features/matching/screens/DiscoverScreen.tsx", markers: ["REPORT_LABEL", "BLOCK_LABEL", "ActionSheet"] },
+];
+
+const redesignCopyMarkers = [
+  "SAFETY_TIP",
+  "Never send money or share codes",
+  "REPORT_LABEL",
+  "BLOCK_LABEL",
+  "GET_VERIFIED_TITLE",
+];
+
+const internalWordPattern = />[^<{}]*(?:Supabase|seeded|live data|match checks)[^<{}]*</i;
+const gradientPattern = /from\s+["']expo-linear-gradient["']/;
+
 function readRepoFile(relativePath) {
   const absolutePath = join(rootDir, relativePath);
 
@@ -462,6 +492,55 @@ for (const requiredFile of requiredFiles) {
   }
 }
 
+for (const kitFile of redesignKitFiles) {
+  const content = readRepoFile(kitFile);
+  if (content === null) {
+    failures.push(`${kitFile} is missing (redesign UI kit)`);
+    continue;
+  }
+  if (gradientPattern.test(content)) {
+    failures.push(`${kitFile} uses a gradient; the redesign uses flat Banig surfaces`);
+  }
+}
+
+const copyContent = readRepoFile("src/ui/copy.ts") ?? "";
+for (const marker of redesignCopyMarkers) {
+  if (!copyContent.includes(marker)) {
+    failures.push(`src/ui/copy.ts missing safety copy marker: ${marker}`);
+  }
+}
+
+for (const screen of redesignedScreens) {
+  const content = readRepoFile(screen.path);
+  if (content === null) {
+    failures.push(`${screen.path} is missing (redesigned screen)`);
+    continue;
+  }
+  if (!content.includes('from "@/src/ui"')) {
+    failures.push(`${screen.path} must be built from the src/ui kit`);
+  }
+  for (const marker of screen.markers) {
+    if (!content.includes(marker)) {
+      failures.push(`${screen.path} missing behaviour marker: ${marker}`);
+    }
+  }
+  const noticeCount = (content.match(/<Notice/g) ?? []).length;
+  if (noticeCount > 1) {
+    failures.push(`${screen.path} shows ${noticeCount} notices; a screen may show at most one`);
+  }
+  if (internalWordPattern.test(content)) {
+    failures.push(`${screen.path} shows internal words (Supabase, seeded, live data, match checks) to members`);
+  }
+  if (gradientPattern.test(content)) {
+    failures.push(`${screen.path} uses a gradient; the redesign uses flat Banig surfaces`);
+  }
+  for (const forbiddenPattern of forbiddenPatterns) {
+    if (forbiddenPattern.pattern.test(content) && !forbiddenPattern.allowIfPattern?.test(content)) {
+      failures.push(`${screen.path} contains forbidden design claim: ${forbiddenPattern.label}`);
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error("FAIL PM_App product design contract");
   for (const failure of failures) {
@@ -472,5 +551,5 @@ if (failures.length > 0) {
 
 console.log("PASS PM_App product design contract");
 console.log(
-  "Checked auth, verification, discovery, match cards, messaging, report, privacy, launch-state accuracy, and anti-card-spam design standard markers.",
+  "Checked auth, verification, discovery, match cards, messaging, report, privacy, launch-state accuracy, and anti-card-spam design standard markers, plus the redesign kit rules.",
 );
