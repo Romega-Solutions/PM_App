@@ -329,27 +329,43 @@ export default function ChatScreen() {
     [goToChats, recipientId, userName],
   );
 
+  // Alert.alert does nothing on web, so the confirm uses window.confirm there.
+  const confirmSafetyAction = useCallback(
+    (kind: "block" | "unmatch", title: string, message: string, actionLabel: string) => {
+      if (Platform.OS === "web") {
+        if (typeof window !== "undefined" && window.confirm(`${title} ${message}`)) {
+          void runSafetyAction(kind);
+        }
+        return;
+      }
+      Alert.alert(title, message, [
+        { text: "Cancel", style: "cancel" },
+        { text: actionLabel, style: "destructive", onPress: () => void runSafetyAction(kind) },
+      ]);
+    },
+    [runSafetyAction],
+  );
+
   const handleBlockUser = useCallback(() => {
     if (isDemoChat) {
       closeDemoConversation();
       return;
     }
-    Alert.alert(`Block ${userName}?`, "They won't be able to message you again.", [
-      { text: "Cancel", style: "cancel" },
-      { text: BLOCK_LABEL, style: "destructive", onPress: () => void runSafetyAction("block") },
-    ]);
-  }, [closeDemoConversation, isDemoChat, runSafetyAction, userName]);
+    confirmSafetyAction("block", `Block ${userName}?`, "They won't be able to message you again.", BLOCK_LABEL);
+  }, [closeDemoConversation, confirmSafetyAction, isDemoChat, userName]);
 
   const handleUnmatchUser = useCallback(() => {
     if (isDemoChat) {
       closeDemoConversation();
       return;
     }
-    Alert.alert(`Unmatch ${userName}?`, "This removes the match and closes this chat.", [
-      { text: "Cancel", style: "cancel" },
-      { text: UNMATCH_LABEL, style: "destructive", onPress: () => void runSafetyAction("unmatch") },
-    ]);
-  }, [closeDemoConversation, isDemoChat, runSafetyAction, userName]);
+    confirmSafetyAction(
+      "unmatch",
+      `Unmatch ${userName}?`,
+      "This removes the match and closes this chat.",
+      UNMATCH_LABEL,
+    );
+  }, [closeDemoConversation, confirmSafetyAction, isDemoChat, userName]);
 
   const handleReportUser = useCallback(() => {
     if (!recipientId) {
