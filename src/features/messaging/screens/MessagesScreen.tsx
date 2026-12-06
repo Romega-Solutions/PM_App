@@ -60,7 +60,7 @@ import { ConversationCard } from "../components/ConversationCard";
 import type { ConversationWithUser, Message } from "../types/messaging.types";
 
 // Brand Colors
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 const ACCENT_PURPLE = "#8D69F6";
 const WHITE = "#FFFFFF";
 const SURFACE = "rgba(255,255,255,0.06)";

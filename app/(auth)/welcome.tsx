@@ -17,6 +17,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PrimaryButton from "../../src/components/ui/PrimaryButton";
 import SecondaryButton from "../../src/components/ui/SecondaryButton";
+import BanigEdge from "../../src/components/ui/BanigEdge";
+import { colors } from "../../src/theme/colors";
 import { spacing } from "@/src/shared/utils/spacing";
 import {
   BETA_DEMO_COPY,
@@ -28,14 +30,16 @@ import { useAuthStore } from "../../src/stores/authStore";
 const { width } = Dimensions.get("window");
 
 // Brand-aligned colors
-const BRAND_BG = "#0F0814"; // deep aubergine
+const BRAND_BG = colors.banig.plum; // Banig plum, as on the website's dark bands
+const BURI = colors.banig.buri;
 const WHITE = "#FFFFFF";
 const TEXT_SECONDARY = "rgba(255, 255, 255, 0.88)";
+// Plum wash over the photo so white and buri text stay readable on a bright image
 const OVERLAY = [
-  "rgba(141,105,246,0.10)", // soft purple haze
-  "rgba(239,62,120,0.15)", // subtle pink tint
-  "rgba(15,8,20,0.85)", // dark base blend
-  "rgba(15,8,20,0.98)", // near-opaque base
+  "rgba(52, 8, 57, 0.72)", // plum at the top, behind the logo and kicker
+  "rgba(52, 8, 57, 0.66)", // lets the photo show through behind the headline
+  "rgba(52, 8, 57, 0.90)", // dark base blend
+  "rgba(52, 8, 57, 0.98)", // near-opaque base
 ] as const;
 
 export default function Welcome() {
@@ -59,11 +63,11 @@ export default function Welcome() {
       {/* Background */}
       <View style={StyleSheet.absoluteFill}>
         <Image
-          source={require("../../assets/images/onboarding/welcome.webp")}
+          source={require("../../assets/images/onboarding/welcome-friends.webp")}
           style={styles.bgImage}
           resizeMode="cover"
           accessible
-          accessibilityLabel="Beautiful Filipino couple representing love and connection"
+          accessibilityLabel="Friends talking and laughing outdoors at golden hour"
         />
         <LinearGradient
           colors={OVERLAY}
@@ -102,18 +106,21 @@ export default function Welcome() {
 
           {/* Messaging */}
           <View style={styles.heroTextWrap} accessible>
+            <Text style={styles.kicker} maxFontSizeMultiplier={1.2}>
+              Filipino-first, made with care
+            </Text>
             <Text
               style={[styles.heroHeading, { fontFamily: "HelloParis-Bold" }]}
               maxFontSizeMultiplier={1.22}
             >
-              Filipino dating,{"\n"}started with care
+              Real people.{"\n"}Shared values.{"\n"}Meaningful connections.
             </Text>
             <Text
               style={[styles.subtitle, { fontFamily: "Lora-Regular" }]}
               maxFontSizeMultiplier={1.25}
             >
-              Build a profile with clear expectations, safety prompts, and
-              privacy-aware setup before matching begins.
+              A bridge between the Philippines and the world. Build an honest
+              profile with safety prompts and privacy-aware setup first.
             </Text>
           </View>
 
@@ -139,6 +146,7 @@ export default function Welcome() {
 
         {/* Bottom actions */}
         <View style={[styles.actions, { paddingBottom: insets.bottom + 8 }]}>
+          <BanigEdge height={12} style={styles.banigEdge} />
           <PrimaryButton
             title="Start Profile Setup"
             onPress={() => router.push("/(auth)/user-type-selection")}
@@ -167,16 +175,16 @@ export default function Welcome() {
                   style={styles.demoPreviewOption}
                   onPress={() => handleBetaPreview("foreigner")}
                   accessibilityRole="button"
-                  accessibilityLabel="Preview as a foreigner account"
-                  accessibilityHint="Opens seeded Filipina discovery, likes, messages, and profile screens without login"
+                  accessibilityLabel="Preview as a member from abroad"
+                  accessibilityHint="Opens demo profiles from the Philippines, with likes, messages, and profile screens, without login"
                 >
                   <UserRound size={19} color={WHITE} strokeWidth={2.4} />
                   <View style={styles.demoPreviewOptionCopy}>
                     <Text style={styles.demoPreviewOptionTitle}>
-                      Foreigner preview
+                      Member abroad preview
                     </Text>
                     <Text style={styles.demoPreviewOptionText}>
-                      Browse Filipina demo profiles
+                      Browse demo profiles from the Philippines
                     </Text>
                   </View>
                 </Pressable>
@@ -184,16 +192,16 @@ export default function Welcome() {
                   style={styles.demoPreviewOption}
                   onPress={() => handleBetaPreview("filipina")}
                   accessibilityRole="button"
-                  accessibilityLabel="Preview as a Pinay account"
-                  accessibilityHint="Opens seeded foreigner discovery, likes, messages, and profile screens without login"
+                  accessibilityLabel="Preview as a Filipina member"
+                  accessibilityHint="Opens demo profiles from abroad, with likes, messages, and profile screens, without login"
                 >
                   <HeartHandshake size={19} color={WHITE} strokeWidth={2.4} />
                   <View style={styles.demoPreviewOptionCopy}>
                     <Text style={styles.demoPreviewOptionTitle}>
-                      Pinay preview
+                      Filipina member preview
                     </Text>
                     <Text style={styles.demoPreviewOptionText}>
-                      Browse foreigner demo profiles
+                      Browse demo profiles from abroad
                     </Text>
                   </View>
                 </Pressable>
@@ -270,11 +278,24 @@ const styles = StyleSheet.create({
   },
 
   heroTextWrap: { alignItems: "center", marginBottom: 24 },
+  kicker: {
+    color: BURI,
+    fontFamily: "DMSans-SemiBold",
+    fontSize: 12,
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  banigEdge: {
+    borderRadius: 3,
+    opacity: 0.95,
+  },
   heroHeading: {
-    fontSize: 31,
+    fontSize: 27,
     color: WHITE,
     textAlign: "center",
-    lineHeight: 37,
+    lineHeight: 34,
     marginBottom: 16,
     textShadowColor: "rgba(239, 62, 120, 0.5)",
     textShadowOffset: { width: 0, height: 3 },
@@ -355,8 +376,8 @@ const styles = StyleSheet.create({
     minHeight: 58,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(239, 62, 120, 0.36)",
-    backgroundColor: "rgba(15, 8, 20, 0.58)",
+    borderColor: "rgba(236, 214, 174, 0.36)", // buri
+    backgroundColor: "rgba(52, 8, 57, 0.58)",
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",

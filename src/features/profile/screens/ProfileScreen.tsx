@@ -594,7 +594,7 @@ const useStyles = makeStyles((theme) => ({
     marginTop: 12,
     padding: 4,
     borderRadius: 16,
-    backgroundColor: "rgba(15, 8, 20, 0.62)",
+    backgroundColor: "rgba(52, 8, 57, 0.62)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.12)",
     flexDirection: "row",

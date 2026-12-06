@@ -65,7 +65,7 @@ export default function Index() {
 
           {/* Tagline */}
           <Text style={styles.tagline} maxFontSizeMultiplier={1.25}>
-            Profile-first Filipino dating
+            Real people. Meaningful connections.
           </Text>
 
           {/* Loading Indicator */}

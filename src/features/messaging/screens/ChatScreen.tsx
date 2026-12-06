@@ -1988,7 +1988,7 @@ const useStyles = makeStyles((theme) => {
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "rgba(15, 8, 20, 0.72)",
+    backgroundColor: "rgba(52, 8, 57, 0.72)",
   },
   imageSafetyText: {
     color: WHITE,

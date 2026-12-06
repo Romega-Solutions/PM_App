@@ -59,7 +59,7 @@ export default function SignInScreen() {
       paddingHorizontal: moderateScale(4),
     },
     forgotPasswordText: {
-      color: theme.semanticColors.primary,
+      color: theme.semanticColors.primaryText,
       fontSize: moderateScale(14),
       fontFamily: theme.fontFamilies.body.semiBold,
       letterSpacing: Platform.select({ ios: 0.2, android: 0.15, web: 0.2 }),

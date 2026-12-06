@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: ONLINE_GREEN,
     borderWidth: 2.5,
-    borderColor: "#0F0814",
+    borderColor: "#340839",
   },
   content: {
     flex: 1,

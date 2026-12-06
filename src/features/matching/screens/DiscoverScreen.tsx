@@ -128,6 +128,8 @@ function normalizeRelationshipGoal(goal?: string): string {
   if (
     normalized.includes("dating") ||
     normalized.includes("casual") ||
+    normalized.includes("genuine") ||
+    normalized.includes("connection") ||
     normalized.includes("not sure") ||
     normalized.includes("still deciding")
   ) {

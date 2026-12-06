@@ -83,7 +83,7 @@ export default function VerificationProcessingCard({
         return {
           step: 3,
           stage: "Action needed",
-          color: theme.colors.error[600],
+          color: theme.semanticColors.errorText,
           bg: theme.colors.error[100],
           border: "rgba(213,44,77,0.64)",
           text: "Needs review",
@@ -94,7 +94,7 @@ export default function VerificationProcessingCard({
         return {
           step: 1,
           stage: "Not started",
-          color: theme.semanticColors.primary,
+          color: theme.semanticColors.primaryText,
           bg: theme.colors.amihan[50],
           border: "rgba(239,62,120,0.52)",
           text: "Pending",

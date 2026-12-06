@@ -30,7 +30,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 const ACCENT_PINK = "#EF3E78";
 const WHITE = "#FFFFFF";
 const TEXT_SECONDARY = "rgba(255, 255, 255, 0.74)";
@@ -40,12 +40,18 @@ const COMPLETE_BASIC_INFO_MESSAGE =
   "Complete basic info before saving preferences.";
 const SAVE_PREFERENCES_ERROR =
   "Failed to update preferences. Check your connection and try again.";
+// The stored "dating" goal is shown as "genuine connection" (Banig reframe).
+function displayRelationshipGoal(value?: string | null): string {
+  const label = value?.replace(/_/g, " ").trim() || "";
+  return label.toLowerCase() === "dating" ? "genuine connection" : label;
+}
+
 const RELATIONSHIP_GOALS = [
   "serious relationship",
   "marriage",
   "long term",
   "friendship first",
-  "casual dating",
+  "genuine connection",
   "still deciding",
 ];
 
@@ -94,7 +100,7 @@ export default function PreferencesScreen() {
         setAgeMax(preferences.ageMax?.toString() || "35");
         setMaxDistance(preferences.maxDistanceKm?.toString() || "50");
         setRelationshipGoal(
-          preferences.relationshipGoal?.replace(/_/g, " ") || "",
+          displayRelationshipGoal(preferences.relationshipGoal),
         );
       }
     } catch {
@@ -203,7 +209,7 @@ export default function PreferencesScreen() {
       >
         <StatusBar barStyle="light-content" backgroundColor={BRAND_BG} />
         <LinearGradient
-          colors={[BRAND_BG, "#1A0F1F", "#2D1B35", BRAND_BG]}
+          colors={[BRAND_BG, "#401745", "#2D1B35", BRAND_BG]}
           locations={[0, 0.3, 0.7, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -230,7 +236,7 @@ export default function PreferencesScreen() {
       )}
 
       <LinearGradient
-        colors={[BRAND_BG, "#1A0F1F", "#2D1B35", BRAND_BG]}
+        colors={[BRAND_BG, "#401745", "#2D1B35", BRAND_BG]}
         locations={[0, 0.3, 0.7, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -632,7 +638,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: TILE_BORDER,
-    backgroundColor: "rgba(15, 8, 20, 0.5)",
+    backgroundColor: "rgba(52, 8, 57, 0.5)",
     paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 12,
@@ -695,7 +701,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "rgba(15, 8, 20, 0.58)",
+    backgroundColor: "rgba(52, 8, 57, 0.58)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.16)",
   },

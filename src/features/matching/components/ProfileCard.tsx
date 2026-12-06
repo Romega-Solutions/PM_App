@@ -36,6 +36,7 @@ import {
   ViewStyle,
   GestureResponderHandlers,
 } from "react-native";
+import { formatRelationshipGoal } from "@/src/shared/utils/relationshipGoal";
 
 // Brand Colors
 function formatProfileDetail(value?: string) {
@@ -109,7 +110,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = React.memo(({
   const showCompatibility = Boolean(
     profile.matchScore && profile.matchScore > 70,
   );
-  const relationshipGoal = formatProfileDetail(profile.relationshipGoal);
+  const relationshipGoal = formatRelationshipGoal(profile.relationshipGoal);
   const occupation = formatProfileDetail(profile.occupation);
   const primaryDetail = relationshipGoal || occupation;
   const secondaryDetail = profile.verified
@@ -399,7 +400,7 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 42,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15, 8, 20, 0.42)",
+    backgroundColor: "rgba(52, 8, 57, 0.42)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.18)",
   },
@@ -475,13 +476,13 @@ const useStyles = makeStyles((theme) => ({
   likeText: {
     fontSize: 18,
     fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     letterSpacing: 1.5,
   },
   passText: {
     fontSize: 18,
     fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     letterSpacing: 1.5,
   },
   superLikeText: {
@@ -500,7 +501,7 @@ const useStyles = makeStyles((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(15, 8, 20, 0.62)",
+    backgroundColor: "rgba(52, 8, 57, 0.62)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.18)",
     zIndex: 8,
@@ -599,7 +600,7 @@ const useStyles = makeStyles((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(15, 8, 20, 0.74)",
+    backgroundColor: "rgba(52, 8, 57, 0.74)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.34)",
   },
@@ -664,7 +665,7 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 14,
     paddingHorizontal: 10,
     justifyContent: "center",
-    backgroundColor: "rgba(15, 8, 20, 0.72)",
+    backgroundColor: "rgba(52, 8, 57, 0.72)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.3)",
   },
@@ -674,7 +675,7 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 14,
     paddingHorizontal: 10,
     justifyContent: "center",
-    backgroundColor: "rgba(15, 8, 20, 0.72)",
+    backgroundColor: "rgba(52, 8, 57, 0.72)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.3)",
   },
@@ -696,7 +697,7 @@ const useStyles = makeStyles((theme) => ({
     gap: 8,
   },
   interestTag: {
-    backgroundColor: "rgba(15, 8, 20, 0.74)",
+    backgroundColor: "rgba(52, 8, 57, 0.74)",
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 6,

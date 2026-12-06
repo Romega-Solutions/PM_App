@@ -362,7 +362,7 @@ const useStyles = makeStyles((theme) => ({
     minHeight: 24,
     borderRadius: 12,
     paddingHorizontal: 9,
-    backgroundColor: "rgba(15, 8, 20, 0.72)",
+    backgroundColor: "rgba(52, 8, 57, 0.72)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.24)",
     justifyContent: "center",
@@ -431,7 +431,7 @@ const useStyles = makeStyles((theme) => ({
     color: "rgba(255, 255, 255, 0.62)",
   },
   matchStateTextActive: {
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
   },
   matchSeparator: {
     fontSize: 10,
@@ -475,7 +475,7 @@ const useStyles = makeStyles((theme) => ({
     textAlign: "center",
   },
   unmatchActionLabel: {
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
   },
   reportActionLabel: {
     color: theme.semanticColors.error,

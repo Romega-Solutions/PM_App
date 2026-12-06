@@ -13,8 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Brand Colors
-const BRAND_BG = "#0F0814";
-const TAB_BAR_BG = "#1A0F1F"; // Slightly lighter than brand bg
+const BRAND_BG = "#340839";
+const TAB_BAR_BG = "#401745"; // Slightly lighter than brand bg
 const ACCENT_PINK = "#EF3E78";
 const INACTIVE_TINT = "rgba(255, 255, 255, 0.62)";
 const TAB_BORDER = "rgba(255, 255, 255, 0.1)";

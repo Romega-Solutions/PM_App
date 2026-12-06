@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: ONLINE_GREEN,
     borderWidth: 2.5,
-    borderColor: "#0F0814",
+    borderColor: "#340839",
   },
   name: {
     fontSize: 12,

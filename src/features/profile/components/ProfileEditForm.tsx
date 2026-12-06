@@ -100,7 +100,7 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
           maxLength={60}
         />
         <Text style={styles.helperText}>
-          Optional. Keep it broad enough for a dating profile.
+          Optional. Keep it broad enough for a member profile.
         </Text>
       </View>
 

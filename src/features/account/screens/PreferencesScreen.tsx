@@ -49,7 +49,7 @@ export default function PreferencesScreen() {
   const relationshipOptions = [
     { label: "Long-term relationship", value: "long-term" },
     { label: "Marriage", value: "marriage" },
-    { label: "Casual dating", value: "dating" },
+    { label: "A genuine connection", value: "dating" },
     { label: "Friendship first", value: "friendship" },
   ];
 
@@ -227,6 +227,6 @@ const useStyles = makeStyles((theme) => ({
   footer: {
     paddingHorizontal: theme.spacing.lg ?? 24,
     paddingTop: theme.spacing.md ?? 16,
-    backgroundColor: "rgba(15,8,20,0.95)",
+    backgroundColor: "rgba(52, 8, 57,0.95)",
   },
 }));

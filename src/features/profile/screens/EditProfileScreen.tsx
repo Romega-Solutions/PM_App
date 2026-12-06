@@ -44,7 +44,7 @@ import {
   saveDemoProfileUpdates,
 } from "../data/demoProfileStore";
 
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 
 export default function EditProfileScreen() {
   const styles = useStyles();

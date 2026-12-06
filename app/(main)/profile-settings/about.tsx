@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 const ACCENT_PURPLE = "#8D69F6";
 const ACCENT_PINK = "#EF3E78";
 const WHITE = "#FFFFFF";
@@ -31,7 +31,7 @@ export default function AboutScreen() {
       )}
 
       <LinearGradient
-        colors={[BRAND_BG, "#1A0F1F", "#2D1B35", BRAND_BG]}
+        colors={[BRAND_BG, "#401745", "#2D1B35", BRAND_BG]}
         locations={[0, 0.3, 0.7, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -68,16 +68,17 @@ export default function AboutScreen() {
         </View>
 
         <Text style={styles.description}>
-          PinayMate helps Filipina women and foreign men build intentional
-          relationships with clearer profiles, trust checks, privacy controls,
-          and respectful conversations.
+          PinayMate is a bridge between the Philippines and the world, where
+          Filipinas and people from abroad get to know each other as equals,
+          with clearer profiles, trust checks, privacy controls, and respectful
+          conversations. PinayMate is not a marriage or introduction agency.
         </Text>
 
         <View style={styles.missionStrip}>
-          <Text style={styles.missionStripTitle}>Dating with more context</Text>
+          <Text style={styles.missionStripTitle}>Connection with more context</Text>
           <Text style={styles.missionStripText}>
-            We keep the focus on relationship intent, profile clarity, and safer
-            ways to decide who feels worth meeting.
+            We keep the focus on shared values, profile clarity, and safer ways
+            to decide who feels worth getting to know.
           </Text>
         </View>
 

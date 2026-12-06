@@ -184,7 +184,7 @@ const useStyles = makeStyles((theme) => ({
     gap: 10,
   },
   logoutText: {
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     fontSize: 16,
     fontFamily: "DMSans-Bold",
     marginLeft: 8,

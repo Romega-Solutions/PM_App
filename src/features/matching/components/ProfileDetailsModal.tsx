@@ -43,6 +43,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ProfileCardData } from "./ProfileCard";
 import { useAppTheme } from "@/src/theme/ThemeContext";
 import { makeStyles } from "@/src/theme/makeStyles";
+import { formatRelationshipGoal } from "@/src/shared/utils/relationshipGoal";
 
 const { height } = Dimensions.get("window");
 
@@ -102,7 +103,7 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
     profile.relationshipGoal
       ? {
           icon: Users,
-          label: profile.relationshipGoal,
+          label: formatRelationshipGoal(profile.relationshipGoal) ?? profile.relationshipGoal,
         }
       : null,
     profile.bodyType
@@ -310,7 +311,7 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
               </View>
               {expandedSections.lookingFor && (
                 <Text style={styles.modalSubText}>
-                  {profile.relationshipGoal ||
+                  {formatRelationshipGoal(profile.relationshipGoal) ||
                     "This member has not added relationship goals yet."}
                 </Text>
               )}
@@ -673,6 +674,6 @@ const useStyles = makeStyles((theme) => ({
   reportButtonText: {
     fontSize: 15,
     fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
   },
 }));

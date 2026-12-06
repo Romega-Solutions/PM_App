@@ -484,7 +484,7 @@ export default function ReportUserModal() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#08040D",
+    backgroundColor: "#340839",
   },
   scroll: {
     flex: 1,

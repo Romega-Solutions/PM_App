@@ -25,7 +25,7 @@ const requiredFiles = [
     markers: [
       "PinayMate logo",
       "PinayMate",
-      "Profile-first Filipino dating",
+      "Real people. Meaningful connections.",
       "Preparing PinayMate",
       "maxFontSizeMultiplier",
       "semanticColors.primary",
@@ -328,9 +328,9 @@ const requiredFiles = [
   {
     path: "app/(main)/profile-settings/about.tsx",
     markers: [
-      "helps Filipina women and foreign men build intentional",
-      "Dating with more context",
-      "relationship intent, profile clarity",
+      "Filipinas and people from abroad get to know each other as equals",
+      "Connection with more context",
+      "shared values, profile clarity",
       "Privacy and safety controls",
       "Verification review",
       "Meaningful connections",

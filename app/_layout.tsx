@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 28,
     paddingVertical: 20,
-    backgroundColor: "#08040D",
+    backgroundColor: "#340839",
   },
   desktopMark: {
     position: "absolute",

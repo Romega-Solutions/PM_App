@@ -409,7 +409,7 @@ const useStyles = makeStyles((theme) => ({
   footer: {
     paddingHorizontal: theme.spacing.md,
     paddingTop: theme.spacing.sm,
-    backgroundColor: "rgba(15, 8, 20, 0.95)",
+    backgroundColor: "rgba(52, 8, 57, 0.95)",
     borderTopWidth: 1,
     borderTopColor: "rgba(141, 105, 246, 0.06)",
   },

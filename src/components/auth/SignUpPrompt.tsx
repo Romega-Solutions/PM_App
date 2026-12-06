@@ -48,7 +48,7 @@ export default function SignUpPrompt({
       letterSpacing: Platform.select({ ios: 0.2, android: 0.15, web: 0.2 }),
     },
     action: {
-      color: theme.semanticColors.primary,
+      color: theme.semanticColors.primaryText,
       fontSize: moderateScale(16),
       lineHeight: moderateScale(22),
       letterSpacing: Platform.select({ ios: 0.3, android: 0.2, web: 0.3 }),

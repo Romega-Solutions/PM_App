@@ -728,8 +728,8 @@ const requiredFiles = [
   {
     path: "app/(main)/profile-settings/about.tsx",
     markers: [
-      "Dating with more context",
-      "relationship intent, profile clarity",
+      "Connection with more context",
+      "shared values, profile clarity",
       "Verification review",
     ],
   },

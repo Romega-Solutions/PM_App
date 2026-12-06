@@ -601,7 +601,7 @@ const useStyles = makeStyles((theme) => {
     paddingHorizontal: 24,
     paddingTop: 20,
     gap: 14,
-    backgroundColor: "rgba(15,8,20,0.95)",
+    backgroundColor: "rgba(52, 8, 57,0.95)",
     borderTopWidth: 1,
     borderTopColor: "rgba(141,105,246,0.15)",
   },

@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(239, 62, 120, 0.16)",
   },
   bulletText: {
-    color: theme.colors.amihan[500],
+    color: theme.colors.amihan[400],
     fontFamily: theme.fontFamilies.body.bold,
     fontSize: 22,
     lineHeight: 24,

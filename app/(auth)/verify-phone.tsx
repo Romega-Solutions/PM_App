@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 const CARD = "rgba(255, 255, 255, 0.08)";
 const BORDER = "rgba(239, 62, 120, 0.22)";
 const PINK = "#EF3E78";
@@ -49,7 +49,7 @@ export default function VerifyPhone() {
     <View style={styles.root}>
       <StatusBar barStyle="light-content" />
       <LinearGradient
-        colors={[BRAND_BG, "#1A0F1F", "#2D1B35", BRAND_BG]}
+        colors={[BRAND_BG, "#401745", "#2D1B35", BRAND_BG]}
         locations={[0, 0.28, 0.72, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.12)",
-    backgroundColor: "rgba(15, 8, 20, 0.52)",
+    backgroundColor: "rgba(52, 8, 57, 0.52)",
     padding: 14,
     flexDirection: "row",
     alignItems: "flex-start",
