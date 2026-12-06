@@ -7,12 +7,16 @@ import { Image, StyleSheet, View } from "react-native";
 import { AppText, Button, Screen, color, radius, space } from "@/src/ui";
 import { type DemoPreviewUserType, isBetaDemoModeEnabled } from "@/src/features/auth/demoMode";
 import { useAuthStore } from "@/src/stores/authStore";
+import { useDemoMatchingStore } from "@/src/stores/demoMatchingStore";
 
 export default function Welcome() {
   const router = useRouter();
   const startDemoSession = useAuthStore((state) => state.startDemoSession);
 
   const openPreview = (userType: DemoPreviewUserType) => {
+    // Each preview starts with the full sample feed; otherwise passes saved from
+    // an earlier preview can leave Discover empty for good.
+    useDemoMatchingStore.getState().resetDemoMatching();
     startDemoSession(userType);
     router.replace("/(main)");
   };
