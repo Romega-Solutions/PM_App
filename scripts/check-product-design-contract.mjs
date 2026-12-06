@@ -133,20 +133,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/matching/screens/DiscoverScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "discover-launch-state-notice",
-      "Discovery depends on privacy settings",
-      "Visibility respected",
-      "Review details before liking",
-      "Retry this card",
-      "Adjust filters",
-      "profiles currently available for this launch stage",
-      "Privacy settings, profile review, distance filters",
-    ],
-  },
-  {
     path: "src/features/matching/components/EmptyMatchesState.tsx",
     markers: [
       "Mutual matches only",
@@ -432,7 +418,16 @@ const redesignKitFiles = [
 
 // path -> behaviour markers that must stay in the rebuilt screen
 const redesignedScreens = [
-  // { path: "src/features/matching/screens/DiscoverScreen.tsx", markers: ["REPORT_LABEL", "BLOCK_LABEL", "ActionSheet"] },
+  {
+    // Rebuilt Dec 7: one profile at a time, Report and Block in the ... menu,
+    // demo mode as a Preview pill, an empty state that points to filters.
+    path: "src/features/matching/screens/DiscoverScreen.tsx",
+    markers: ["REPORT_LABEL", "BLOCK_LABEL", "ActionSheet", "preview={usingSeedProfiles}", "Adjust filters", "ProfileView"],
+  },
+  {
+    path: "src/features/matching/components/ProfileView.tsx",
+    markers: ['from "@/src/ui"', "onMore", "More options for"],
+  },
 ];
 
 const redesignCopyMarkers = [

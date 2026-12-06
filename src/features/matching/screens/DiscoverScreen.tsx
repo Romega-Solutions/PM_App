@@ -1,67 +1,50 @@
 /**
- * DiscoverScreen Component
+ * DiscoverScreen (redesign, Dec 2026)
  *
- * SOLID Principles Applied:
- * - Single Responsibility: Orchestrates profile discovery flow
- * - Open/Closed: Uses composition of smaller components
- * - Liskov Substitution: Components are interchangeable
- * - Interface Segregation: Clean props interfaces
- * - Dependency Inversion: Depends on hooks abstraction, not implementation
- *
- * DRY: Reuses ProfileCard, ActionButtons, modals
- * KISS: Clear flow - load profiles, display, handle actions
- *
- * @filesize ~420 lines (under 500 limit)
+ * One member at a time: scroll their profile, then Pass or Like at the bottom.
+ * Report and Block live in the ⋯ menu on the first photo.
+ * Data, demo-mode and matching logic are unchanged from the swipe version.
  */
 
 import { supabase } from "@/src/config/supabase";
-import { LaunchStateNotice } from "@/src/components/ui/LaunchStateNotice";
 import {
   fetchDiscoverProfiles,
   likeProfile,
   MATCHING_ERRORS,
   passProfile,
-  superLikeProfile,
 } from "@/src/features/matching/api/matchingApi";
 import { Profile as DBProfile } from "@/src/features/matching/types";
-import { LinearGradient } from "expo-linear-gradient";
+import { blockUser } from "@/src/features/safety/api/safetyApi";
 import { useRouter } from "expo-router";
+import { Flag, SlidersHorizontal, UserX } from "lucide-react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import {
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
-  SlidersHorizontal,
-  UserSearch,
-} from "lucide-react-native";
-import React, { useCallback, useEffect, useState } from "react";
-import { StyleSheet, 
-  ActivityIndicator,
-  Animated,
-  Platform,
-  StatusBar,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActionButtons } from "../components/ActionButtons";
-import { MatchModal, MatchedProfile } from "../components/MatchModal";
-import { ProfileCard, ProfileCardData } from "../components/ProfileCard";
-import { ProfileDetailsModal } from "../components/ProfileDetailsModal";
-import { useSwipeGesture } from "../hooks/useSwipeGesture";
+  ActionSheet,
+  BLOCK_LABEL,
+  Button,
+  EmptyState,
+  Header,
+  IconButton,
+  Notice,
+  REPORT_LABEL,
+  Screen,
+  color,
+  space,
+} from "@/src/ui";
+import { MatchDialog } from "../components/MatchDialog";
+import type { MatchedProfile } from "../components/MatchModal";
+import type { ProfileCardData } from "../components/ProfileCard";
+import { ProfileView } from "../components/ProfileView";
 import { getSeedProfiles, isSeedProfileId } from "../data/seedProfiles";
 import { getSeedConversationForProfileId } from "@/src/features/messaging/data/seedConversations";
-import { useAppTheme } from "@/src/theme/ThemeContext";
-import { makeStyles } from "@/src/theme/makeStyles";
 import { useDemoMatchingStore } from "@/src/stores/demoMatchingStore";
 import { getDemoMatchPreferences } from "@/src/features/profile/data/demoSettingsStore";
 import { isBetaDemoModeEnabled } from "@/src/features/auth/demoMode";
 import { useAuthStore } from "@/src/stores/authStore";
 
-// Brand Colors
-const TEXT_SECONDARY = "rgba(255, 255, 255, 0.74)";
-const TEXT_MUTED = "rgba(255, 255, 255, 0.56)";
-const SURFACE_BORDER = "rgba(239, 62, 120, 0.24)";
+const BLOCK_ERROR = "Block did not save. Check your connection and try again.";
+
 function isMissingAuthSession(error: unknown) {
   return (
     typeof error === "object" &&
@@ -139,14 +122,10 @@ function normalizeRelationshipGoal(goal?: string): string {
 }
 
 export const DiscoverScreen: React.FC = () => {
-  const theme = useAppTheme();
-  const styles = useStyles();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
 
-  // State
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [showInfo, setShowInfo] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<ProfileCardData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,46 +133,24 @@ export const DiscoverScreen: React.FC = () => {
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [usingSeedProfiles, setUsingSeedProfiles] = useState(false);
-  const [lastFailedAction, setLastFailedAction] = useState<
-    "pass" | "like" | "superLike" | null
-  >(null);
-  const [matchedProfile, setMatchedProfile] = useState<MatchedProfile | null>(
-    null,
-  );
-  const [showMatchModal, setShowMatchModal] = useState(false);
-  const passedSeedProfileIds = useDemoMatchingStore(
-    (state) => state.passedProfileIds || [],
-  );
-  const matchedSeedProfileIds = useDemoMatchingStore(
-    (state) => state.matchedProfileIds || [],
-  );
-  const hiddenSeedProfileIds = useDemoMatchingStore(
-    (state) => state.hiddenProfileIds || [],
-  );
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [matchedProfile, setMatchedProfile] = useState<MatchedProfile | null>(null);
+
+  const passedSeedProfileIds = useDemoMatchingStore((state) => state.passedProfileIds || []);
+  const matchedSeedProfileIds = useDemoMatchingStore((state) => state.matchedProfileIds || []);
+  const hiddenSeedProfileIds = useDemoMatchingStore((state) => state.hiddenProfileIds || []);
   const recordSeedPass = useDemoMatchingStore((state) => state.recordPass);
   const recordSeedMatch = useDemoMatchingStore((state) => state.recordMatch);
+  const hideSeedProfile = useDemoMatchingStore((state) => state.hideProfile);
   const demoUserType = useAuthStore((state) => state.demoUserType);
 
   const currentProfile = profiles[currentIndex] || null;
-
-  const resetPositionRef = React.useRef<(() => void) | null>(null);
-
-  const previewPan = React.useRef(new Animated.ValueXY()).current;
-  const emptyPanHandlers = React.useMemo(() => ({}), []);
-
-  const previewRotate = previewPan.x.interpolate({
-    inputRange: [-1, 0, 1],
-    outputRange: ["0deg", "0deg", "0deg"],
-    extrapolate: "clamp",
-  });
 
   const getVisibleSeedProfiles = useCallback(() => {
     const demoPreferences = getDemoMatchPreferences();
     const minAge = Number.parseInt(demoPreferences.ageMin, 10);
     const maxAge = Number.parseInt(demoPreferences.ageMax, 10);
-    const relationshipGoal = normalizeRelationshipGoal(
-      demoPreferences.relationshipGoal,
-    );
+    const relationshipGoal = normalizeRelationshipGoal(demoPreferences.relationshipGoal);
 
     return getSeedProfiles(demoUserType).filter(
       (profile) =>
@@ -203,54 +160,47 @@ export const DiscoverScreen: React.FC = () => {
         (!Number.isFinite(minAge) || profile.age >= minAge) &&
         (!Number.isFinite(maxAge) || profile.age <= maxAge) &&
         (!relationshipGoal ||
-          normalizeRelationshipGoal(profile.relationshipGoal) ===
-            relationshipGoal),
+          normalizeRelationshipGoal(profile.relationshipGoal) === relationshipGoal),
     );
-  }, [
-    demoUserType,
-    hiddenSeedProfileIds,
-    matchedSeedProfileIds,
-    passedSeedProfileIds,
-  ]);
+  }, [demoUserType, hiddenSeedProfileIds, matchedSeedProfileIds, passedSeedProfileIds]);
 
-  const removeSeedProfileFromStack = useCallback((profileId: string) => {
-    setProfiles((current) => current.filter((profile) => profile.id !== profileId));
-    setShowInfo(false);
-    setActionError(null);
-    setLastFailedAction(null);
-    resetPositionRef.current?.();
+  const scrollToTop = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
 
-  /**
-   * Load more profiles when running low
-   */
+  const removeSeedProfile = useCallback(
+    (profileId: string) => {
+      setProfiles((current) => current.filter((profile) => profile.id !== profileId));
+      setActionError(null);
+      scrollToTop();
+    },
+    [scrollToTop],
+  );
+
+  const moveToNextProfile = useCallback(() => {
+    setCurrentIndex((prev) => prev + 1);
+    setActionError(null);
+    scrollToTop();
+  }, [scrollToTop]);
+
   const loadMoreProfiles = useCallback(async () => {
     if (!userId || usingSeedProfiles) return;
-
     try {
       const { data: dbProfiles } = await fetchDiscoverProfiles(userId, 10);
-
       if (dbProfiles && dbProfiles.length > 0) {
-        const displayProfiles = dbProfiles.map(convertDBProfileToDisplay);
-        setProfiles((prev) => [...prev, ...displayProfiles]);
+        setProfiles((prev) => [...prev, ...dbProfiles.map(convertDBProfileToDisplay)]);
       }
     } catch {
       console.error("Failed to load more profiles.");
     }
   }, [userId, usingSeedProfiles]);
 
-  /**
-   * Load more profiles when running low
-   */
   useEffect(() => {
     if (profiles.length - currentIndex <= 2) {
       loadMoreProfiles();
     }
   }, [currentIndex, loadMoreProfiles, profiles.length]);
 
-  /**
-   * Fetch user data and initial profiles
-   */
   const loadUserDataAndProfiles = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -258,46 +208,32 @@ export const DiscoverScreen: React.FC = () => {
     setCurrentIndex(0);
 
     try {
-      // Get current user
       const {
         data: { user },
         error: userError,
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        if (
-          userError &&
-          !isMissingAuthSession(userError) &&
-          !isBetaDemoModeEnabled()
-        ) {
+        if (userError && !isMissingAuthSession(userError) && !isBetaDemoModeEnabled()) {
           console.error("Failed to fetch user.");
         }
         setUserId(null);
         setProfiles(getVisibleSeedProfiles());
         setUsingSeedProfiles(true);
-        setLoading(false);
         return;
       }
 
       setUserId(user.id);
-
-      // Fetch discover profiles from database
-      const { data: dbProfiles, error: profilesError } =
-        await fetchDiscoverProfiles(user.id, 20);
+      const { data: dbProfiles, error: profilesError } = await fetchDiscoverProfiles(user.id, 20);
 
       if (profilesError) {
         console.error("Failed to fetch profiles.");
         setProfiles(getVisibleSeedProfiles());
         setUsingSeedProfiles(true);
       } else if (dbProfiles && dbProfiles.length > 0) {
-        // Convert database profiles to display format
-        const displayProfiles: ProfileCardData[] = dbProfiles.map(
-          convertDBProfileToDisplay,
-        );
-        setProfiles(displayProfiles);
+        setProfiles(dbProfiles.map(convertDBProfileToDisplay));
         setUsingSeedProfiles(false);
       } else {
-        // No real profiles — show seed demo profiles
         setProfiles(getVisibleSeedProfiles());
         setUsingSeedProfiles(true);
       }
@@ -310,234 +246,115 @@ export const DiscoverScreen: React.FC = () => {
     }
   }, [getVisibleSeedProfiles]);
 
-  /**
-   * Load user data and profiles on mount
-   */
   useEffect(() => {
     loadUserDataAndProfiles();
   }, [loadUserDataAndProfiles]);
 
-  /**
-   * Move to next profile in stack
-   */
-  const moveToNextProfile = useCallback(() => {
-    setCurrentIndex((prev) => prev + 1);
-    setShowInfo(false);
-    setActionError(null);
-    setLastFailedAction(null);
-    resetPositionRef.current?.();
-  }, []);
-
-  const showSeedMatch = useCallback(
-    (profile: ProfileCardData) => {
-      recordSeedMatch(profile.id);
-      setMatchedProfile(convertSeedProfileToMatch(profile));
-      setShowMatchModal(true);
-      removeSeedProfileFromStack(profile.id);
-    },
-    [recordSeedMatch, removeSeedProfileFromStack],
-  );
-
-  /**
-   * Handle like action
-   */
   const handleLike = useCallback(async () => {
     if (!currentProfile || actionPending) return;
 
-    // Seed profiles: local-only demo match, no backend call
     if (isSeedDisplayProfile(currentProfile)) {
-      showSeedMatch(currentProfile);
+      recordSeedMatch(currentProfile.id);
+      setMatchedProfile(convertSeedProfileToMatch(currentProfile));
+      removeSeedProfile(currentProfile.id);
       return;
     }
 
     if (!userId) return;
-
     setActionPending(true);
     setActionError(null);
-    setLastFailedAction(null);
 
     try {
-      // Save like to database
       const result = await likeProfile(userId, currentProfile.id);
-
       if (!result.success) {
-        setActionError(
-          result.error || MATCHING_ERRORS.LIKE,
-        );
-        setLastFailedAction("like");
-        resetPositionRef.current?.();
+        setActionError(result.error || MATCHING_ERRORS.LIKE);
         return;
       }
-
-      if (result.success && result.isMatch) {
-        // Show match modal
+      if (result.isMatch) {
         setMatchedProfile(result.matchedProfile || null);
-        setShowMatchModal(true);
       }
-
-      // Move to next profile
       moveToNextProfile();
     } catch {
       console.error("Failed to like profile.");
       setActionError(MATCHING_ERRORS.LIKE);
-      setLastFailedAction("like");
-      resetPositionRef.current?.();
     } finally {
       setActionPending(false);
     }
-  }, [currentProfile, actionPending, userId, moveToNextProfile, showSeedMatch]);
+  }, [actionPending, currentProfile, moveToNextProfile, recordSeedMatch, removeSeedProfile, userId]);
 
-  /**
-   * Handle pass action
-   */
   const handlePass = useCallback(async () => {
     if (!currentProfile || actionPending) return;
 
-    // Seed profiles: just move to next card, no backend call
     if (isSeedDisplayProfile(currentProfile)) {
       recordSeedPass(currentProfile.id);
-      removeSeedProfileFromStack(currentProfile.id);
+      removeSeedProfile(currentProfile.id);
       return;
     }
 
     if (!userId) return;
-
     setActionPending(true);
     setActionError(null);
-    setLastFailedAction(null);
 
     try {
-      // Save pass to database
       const result = await passProfile(userId, currentProfile.id);
-
       if (!result.success) {
-        setActionError(
-          result.error || MATCHING_ERRORS.PASS,
-        );
-        setLastFailedAction("pass");
-        resetPositionRef.current?.();
+        setActionError(result.error || MATCHING_ERRORS.PASS);
         return;
       }
-
-      // Move to next profile
       moveToNextProfile();
     } catch {
       console.error("Failed to pass profile.");
       setActionError(MATCHING_ERRORS.PASS);
-      setLastFailedAction("pass");
-      resetPositionRef.current?.();
     } finally {
       setActionPending(false);
     }
-  }, [
-    currentProfile,
-    actionPending,
-    userId,
-    moveToNextProfile,
-    recordSeedPass,
-    removeSeedProfileFromStack,
-  ]);
+  }, [actionPending, currentProfile, moveToNextProfile, recordSeedPass, removeSeedProfile, userId]);
 
-  /**
-   * Handle super like action
-   */
-  const handleSuperLike = useCallback(async () => {
+  const handleReport = useCallback(() => {
+    if (!currentProfile) return;
+    router.push({
+      pathname: "/(modals)/report-user",
+      params: {
+        userId: currentProfile.id,
+        userName: currentProfile.name,
+        source: "discovery",
+        ...(isSeedDisplayProfile(currentProfile) ? { isDemo: "true" } : {}),
+      },
+    });
+  }, [currentProfile, router]);
+
+  const handleBlock = useCallback(async () => {
     if (!currentProfile || actionPending) return;
 
-    // Seed profiles: local-only demo match, no backend call
     if (isSeedDisplayProfile(currentProfile)) {
-      showSeedMatch(currentProfile);
+      hideSeedProfile(currentProfile.id);
+      removeSeedProfile(currentProfile.id);
       return;
     }
-
-    if (!userId) return;
 
     setActionPending(true);
     setActionError(null);
-    setLastFailedAction(null);
-
     try {
-      // Save super like to database
-      const result = await superLikeProfile(userId, currentProfile.id);
-
+      const result = await blockUser(currentProfile.id);
       if (!result.success) {
-        setActionError(
-          result.error || MATCHING_ERRORS.SUPERLIKE,
-        );
-        setLastFailedAction("superLike");
-        resetPositionRef.current?.();
+        setActionError(result.error || BLOCK_ERROR);
         return;
       }
-
-      if (result.success && result.isMatch) {
-        // Show match modal
-        setMatchedProfile(result.matchedProfile || null);
-        setShowMatchModal(true);
-      }
-
-      // Move to next profile
       moveToNextProfile();
     } catch {
-      console.error("Failed to super like profile.");
-      setActionError(MATCHING_ERRORS.SUPERLIKE);
-      setLastFailedAction("superLike");
-      resetPositionRef.current?.();
+      console.error("Failed to block profile.");
+      setActionError(BLOCK_ERROR);
     } finally {
       setActionPending(false);
     }
-  }, [currentProfile, actionPending, userId, moveToNextProfile, showSeedMatch]);
+  }, [actionPending, currentProfile, hideSeedProfile, moveToNextProfile, removeSeedProfile]);
 
-
-  const retryLastFailedAction = useCallback(() => {
-    if (!lastFailedAction || actionPending) return;
-
-    if (lastFailedAction === "pass") {
-      handlePass();
-      return;
-    }
-
-    if (lastFailedAction === "like") {
-      handleLike();
-      return;
-    }
-
-    handleSuperLike();
-  }, [lastFailedAction, actionPending, handlePass, handleLike, handleSuperLike]);
-
-  // Swipe gesture hook
-  const { pan, rotate, panResponder, resetPosition } = useSwipeGesture({
-    onSwipeLeft: handlePass,
-    onSwipeRight: handleLike,
-    onSwipeUp: handleSuperLike,
-    onShowDetails: () => setShowInfo(true),
-  });
-
-  useEffect(() => {
-    resetPositionRef.current = resetPosition;
-  }, [resetPosition]);
-
-
-  const handleShowInfo = useCallback(() => setShowInfo(true), []);
-  const handleCloseInfo = useCallback(() => setShowInfo(false), []);
-
-  const handleKeepSwiping = useCallback(() => {
-    setShowMatchModal(false);
-    setMatchedProfile(null);
-  }, []);
-
-  const handleSendMessage = useCallback(() => {
+  const handleMessageMatch = useCallback(() => {
     const profile = matchedProfile;
-
-    setShowMatchModal(false);
     setMatchedProfile(null);
 
     if (profile?.demo || (profile?.id && isSeedProfileId(profile.id))) {
-      const seedConversation = getSeedConversationForProfileId(
-        profile.id,
-        undefined,
-        demoUserType,
-      );
-
+      const seedConversation = getSeedConversationForProfileId(profile.id, undefined, demoUserType);
       if (seedConversation) {
         router.push({
           pathname: "/chat",
@@ -556,633 +373,105 @@ export const DiscoverScreen: React.FC = () => {
     router.push("/(main)/likes");
   }, [demoUserType, matchedProfile, router]);
 
-  const handleReportCurrentProfile = useCallback(() => {
-    if (!currentProfile) return;
+  const openFilters = useCallback(() => router.push("/(modals)/filters"), [router]);
 
-    setShowInfo(false);
-    router.push({
-      pathname: "/(modals)/report-user",
-      params: {
-        userId: currentProfile.id,
-        userName: currentProfile.name,
-        source: "discovery",
-        ...(isSeedDisplayProfile(currentProfile) ? { isDemo: "true" } : {}),
-      },
-    });
-  }, [currentProfile, router]);
+  const header = (
+    <Header
+      title="Discover"
+      preview={usingSeedProfiles}
+      right={
+        <IconButton
+          label="Discovery filters"
+          icon={<SlidersHorizontal size={22} color={color.text} />}
+          onPress={openFilters}
+        />
+      }
+    />
+  );
 
-  const remainingProfiles = Math.max(profiles.length - currentIndex, 0);
-  const statusTitle = usingSeedProfiles ? "Beta demo feed" : "Live discovery";
-  const statusText = usingSeedProfiles
-    ? "Seeded profiles are available now. Real members replace them when live data is ready."
-    : "Visibility, review status, filters, and current availability shape this feed.";
-
-  // Loading state
   if (loading) {
     return (
-      <View
-        style={[
-          styles.root,
-          styles.centerContent,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-        ]}
-      >
-        <LinearGradient
-          colors={[theme.semanticColors.background, theme.semanticColors.surface, theme.colors.dalisay[900], theme.semanticColors.background]}
-          locations={[0, 0.3, 0.7, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.loadingPanel}>
-          <View style={styles.stageGlow} />
-          <Text style={styles.stageEyebrow}>Discovery is calibrating</Text>
-          <ActivityIndicator
-            size="large"
-            color={theme.semanticColors.primary}
-            accessibilityLabel="Loading discover profiles"
-          />
-          <Text style={styles.loadingText}>
-            Checking your preferences and profile review...
-          </Text>
-          <Text style={styles.loadingSubtext}>
-            Discovery respects profile visibility, privacy settings, and the
-            profiles currently available for this launch stage.
-          </Text>
+      <Screen header={header}>
+        <View style={styles.centre}>
+          <ActivityIndicator size="large" color={color.accent} accessibilityLabel="Loading profiles" />
         </View>
-      </View>
+      </Screen>
     );
   }
 
-  // No profiles available
-  if (profiles.length === 0 || !currentProfile) {
+  if (!currentProfile) {
     return (
-      <View
-        style={[
-          styles.root,
-          styles.centerContent,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-        ]}
-      >
-        <LinearGradient
-          colors={[theme.semanticColors.background, theme.semanticColors.surface, theme.colors.dalisay[900], theme.semanticColors.background]}
-          locations={[0, 0.3, 0.7, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.emptyPanel}>
-          <View style={styles.stageGlow} />
-          <Text style={styles.stageEyebrow}>
-            {loadError ? "Refresh needed" : "Discovery set reviewed"}
-          </Text>
-          <View style={styles.emptyIconWrap}>
-            {loadError ? (
-              <RefreshCw size={34} color={theme.semanticColors.primary} strokeWidth={2} />
-            ) : (
-              <UserSearch size={38} color={theme.semanticColors.primary} strokeWidth={1.8} />
-            )}
-          </View>
-          <Text style={styles.emptyText}>
-            {loadError
-              ? "Discover did not refresh"
-              : "No profiles available here yet"}
-          </Text>
-          <Text style={styles.emptySubtext}>
-            {loadError ??
-              "You reached the end of this preference set. Privacy settings, profile review, distance filters, or who is currently available can limit who appears."}
-          </Text>
-          <View style={styles.emptyTrustRow}>
-            <View style={styles.emptyTrustPill}>
-              <ShieldCheck size={13} color={theme.colors.neutral.white} strokeWidth={2.2} />
-              <Text style={styles.emptyTrustText}>Visibility respected</Text>
-            </View>
-            <View style={styles.emptyTrustPillQuiet}>
-              <Text style={styles.emptyTrustTextQuiet}>Filters can be changed</Text>
-            </View>
-          </View>
-          <View style={styles.emptyActions}>
-            <TouchableOpacity
-              style={styles.retryButton}
-              onPress={loadUserDataAndProfiles}
-              accessibilityRole="button"
-              accessibilityLabel="Refresh discover profiles"
-              accessibilityHint="Attempts to load profiles again"
-              activeOpacity={0.84}
-            >
-              <RefreshCw size={18} color={theme.colors.neutral.white} strokeWidth={2.4} />
-              <Text style={styles.retryButtonText}>Refresh</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.secondaryEmptyButton}
-              onPress={() => router.push("/(modals)/filters")}
-              accessibilityRole="button"
-              accessibilityLabel="Adjust discovery filters"
-              accessibilityHint="Opens age, distance, and relationship filters"
-              activeOpacity={0.84}
-            >
-              <SlidersHorizontal size={18} color={theme.colors.neutral.white} strokeWidth={2.4} />
-              <Text style={styles.secondaryEmptyButtonText}>Adjust filters</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <Screen header={header}>
+        {loadError ? (
+          <EmptyState title="Profiles didn't load" body={loadError} actionLabel="Try again" onAction={loadUserDataAndProfiles} />
+        ) : (
+          <EmptyState
+            title="You've seen everyone for now"
+            body="New members join every day."
+            actionLabel="Adjust filters"
+            onAction={openFilters}
+          />
+        )}
+      </Screen>
     );
   }
 
   return (
-    <View style={styles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={theme.semanticColors.background}
-        translucent={false}
-      />
-      {Platform.OS !== "web" && (
-        <View style={{ height: insets.top, backgroundColor: theme.semanticColors.background }} />
-      )}
-
-      {/* Brand Gradient Background */}
-      <LinearGradient
-        colors={[theme.semanticColors.background, theme.semanticColors.surface, theme.colors.dalisay[900], theme.semanticColors.background]}
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Header with compact discovery status */}
-      <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.brandBlock}>
-            <Text style={styles.logoText}>PinayMate</Text>
-            <Text style={styles.headerSubtitle}>Discover</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.headerFilterButton}
-            onPress={() => router.push("/(modals)/filters")}
-            activeOpacity={0.84}
-            accessibilityRole="button"
-            accessibilityLabel="Adjust discovery filters"
-            accessibilityHint="Opens age, distance, and relationship filters"
-          >
-            <SlidersHorizontal
-              size={20}
-              color={theme.colors.neutral.white}
-              strokeWidth={2.5}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <View
-          style={styles.discoveryStatus}
-          accessible
-          accessibilityLabel={`${statusTitle}. ${statusText}`}
-        >
-          <View style={styles.discoveryStatusIcon}>
-            <ShieldCheck
-              size={18}
-              color={theme.colors.neutral.white}
-              strokeWidth={2.4}
-            />
-          </View>
-          <View style={styles.discoveryStatusCopy}>
-            <Text style={styles.discoveryStatusTitle}>{statusTitle}</Text>
-            <Text style={styles.discoveryStatusText}>{statusText}</Text>
-          </View>
-          <View style={styles.discoveryStatusPill}>
-            <Text style={styles.discoveryStatusPillText}>
-              {remainingProfiles} left
-            </Text>
-          </View>
-        </View>
-
-        <LaunchStateNotice
-          testID="discover-launch-state-notice"
-          title="Discovery depends on privacy settings"
-          message="Review details before liking. Discovery can show demo or available profiles, but visibility, matching, and chat access still depend on privacy settings, profile review, safety controls, and account availability."
-          meta="Preference-based discovery. Visibility settings are respected; report anything that feels off."
-          accessibilityLabel="Discovery depends on privacy settings. Review details before liking. Visibility, matching, and chat access depend on privacy settings, profile review, safety controls, and account availability."
-          style={styles.launchNotice}
-        />
-      </View>
-
-      {/* Cards Container */}
-      <View style={styles.cardsContainer}>
-        {/* Next Profile Card (Preview) */}
-        {profiles[currentIndex + 1] && (
-          <ProfileCard
-            profile={profiles[currentIndex + 1]}
-            pan={previewPan}
-            rotate={previewRotate}
-            panHandlers={emptyPanHandlers}
-            style={styles.nextCard}
-            isPreview
-          />
-        )}
-
-        {/* Current Profile Card */}
-        {currentProfile && (
-          <ProfileCard
-            profile={currentProfile}
-            pan={pan}
-            rotate={rotate}
-            panHandlers={actionPending ? emptyPanHandlers : panResponder.panHandlers}
-          />
-        )}
-      </View>
-
-      {actionError ? (
-        <View
-          style={styles.actionError}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          <Text style={styles.actionErrorText}>{actionError}</Text>
-          {lastFailedAction ? (
-            <TouchableOpacity
-              style={styles.retryActionButton}
-              onPress={retryLastFailedAction}
+    <Screen
+      header={header}
+      footer={
+        <View style={styles.footer}>
+          {actionError ? <Notice text={actionError} /> : null}
+          <View style={styles.actions}>
+            <Button
+              label="Pass"
+              variant="secondary"
+              onPress={handlePass}
               disabled={actionPending}
-              accessibilityRole="button"
-              accessibilityLabel="Retry last discover action"
-              accessibilityHint="Tries the failed swipe action again without changing cards"
-              accessibilityState={{ disabled: actionPending }}
-              activeOpacity={0.84}
-            >
-              <RotateCcw size={16} color={theme.colors.neutral.white} strokeWidth={2.4} />
-              <Text style={styles.retryActionButtonText}>
-                {actionPending ? "Retrying..." : "Retry this card"}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+              accessibilityHint={`Skips ${currentProfile.name}'s profile`}
+              style={styles.action}
+            />
+            <Button
+              label="Like"
+              onPress={handleLike}
+              loading={actionPending}
+              accessibilityHint={`Likes ${currentProfile.name}. You match if they like you too`}
+              style={styles.action}
+            />
+          </View>
         </View>
-      ) : null}
+      }
+    >
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ProfileView profile={currentProfile} onMore={() => setMenuOpen(true)} />
+      </ScrollView>
 
-      {!actionError && actionPending ? (
-        <View
-          style={styles.actionStatus}
-          accessibilityRole="progressbar"
-          accessibilityLiveRegion="polite"
-          accessibilityLabel="Saving your discover choice"
-        >
-          <ActivityIndicator size="small" color={theme.colors.neutral.white} />
-          <Text style={styles.actionStatusText}>
-            Saving your choice. The card will stay here until it finishes.
-          </Text>
-        </View>
-      ) : null}
-
-      {/* Action Buttons */}
-      <ActionButtons
-        onPass={handlePass}
-        onLike={handleLike}
-        onSuperLike={handleSuperLike}
-        onInfo={handleShowInfo}
-        disabled={!currentProfile || actionPending}
-        bottomInset={insets.bottom}
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={currentProfile.name}
+        actions={[
+          { label: REPORT_LABEL, icon: <Flag size={20} color={color.danger} />, destructive: true, onPress: handleReport },
+          { label: BLOCK_LABEL, icon: <UserX size={20} color={color.danger} />, destructive: true, onPress: handleBlock },
+        ]}
       />
 
-      {/* Profile Details Modal */}
-      <ProfileDetailsModal
-        visible={showInfo}
-        profile={currentProfile}
-        onClose={handleCloseInfo}
-        onReport={handleReportCurrentProfile}
+      <MatchDialog
+        visible={!!matchedProfile}
+        name={matchedProfile?.first_name}
+        image={matchedProfile?.image}
+        photoUrl={matchedProfile?.photos?.[0]}
+        onMessage={handleMessageMatch}
+        onClose={() => setMatchedProfile(null)}
       />
-
-      {/* Match Modal */}
-      <MatchModal
-        visible={showMatchModal}
-        matchedProfile={matchedProfile}
-        onKeepSwiping={handleKeepSwiping}
-        onSendMessage={handleSendMessage}
-      />
-    </View>
+    </Screen>
   );
 };
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    flex: 1,
-    backgroundColor: theme.semanticColors.background,
-  },
-  centerContent: {
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 32,
-  },
-
-  // Header
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
-    gap: 12,
-  },
-  headerTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  brandBlock: {
-    flex: 1,
-  },
-  logoText: {
-    fontSize: 28,
-    fontFamily: "HelloParisSans",
-    color: theme.colors.neutral.white,
-    letterSpacing: 1,
-  },
-  headerSubtitle: {
-    marginTop: -2,
-    fontSize: 13,
-    fontFamily: "DMSans-Bold",
-    color: TEXT_SECONDARY,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-  },
-  headerFilterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  discoveryStatus: {
-    minHeight: 68,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 18,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  discoveryStatusIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(239, 62, 120, 0.72)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  discoveryStatusCopy: {
-    flex: 1,
-  },
-  discoveryStatusTitle: {
-    fontSize: 13,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-    marginBottom: 3,
-  },
-  discoveryStatusText: {
-    fontSize: 12,
-    fontFamily: "DMSans-Medium",
-    color: TEXT_SECONDARY,
-    lineHeight: 17,
-  },
-  discoveryStatusPill: {
-    minHeight: 30,
-    borderRadius: 15,
-    paddingHorizontal: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(141, 105, 246, 0.2)",
-    borderWidth: 1,
-    borderColor: "rgba(141, 105, 246, 0.34)",
-  },
-  discoveryStatusPillText: {
-    fontSize: 11,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-  launchNotice: {
-    marginBottom: 0,
-  },
-
-  // Cards
-  cardsContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 20,
-  },
-  nextCard: {
-    opacity: 0.42,
-    transform: [{ scale: 0.95 }],
-  },
-  actionError: {
-    marginHorizontal: 24,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: "rgba(239, 62, 120, 0.14)",
-    borderWidth: 1,
-    borderColor: "rgba(239, 62, 120, 0.32)",
-    gap: 10,
-    alignItems: "center",
-  },
-  actionErrorText: {
-    fontSize: 13,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-    lineHeight: 18,
-    textAlign: "center",
-  },
-  retryActionButton: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 14,
-    backgroundColor: theme.semanticColors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  retryActionButtonText: {
-    fontSize: 13,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-  actionStatus: {
-    marginHorizontal: 24,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  actionStatusText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: "DMSans-Medium",
-    color: "rgba(255, 255, 255, 0.78)",
-    lineHeight: 18,
-  },
-
-  // Loading & Empty States
-  loadingPanel: {
-    width: "100%",
-    maxWidth: 318,
-    paddingHorizontal: 8,
-    paddingVertical: 22,
-    alignItems: "center",
-  },
-  stageGlow: {
-    position: "absolute",
-    top: 4,
-    width: 172,
-    height: 172,
-    borderRadius: 86,
-    backgroundColor: "rgba(239, 62, 120, 0.16)",
-    opacity: 0.72,
-  },
-  stageEyebrow: {
-    marginBottom: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    fontSize: 12,
-    fontFamily: "DMSans-Bold",
-    color: "rgba(255, 255, 255, 0.78)",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    overflow: "hidden",
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    fontFamily: "DMSans-Medium",
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  loadingSubtext: {
-    marginTop: 8,
-    fontSize: 14,
-    fontFamily: "DMSans-Regular",
-    color: TEXT_MUTED,
-    textAlign: "center",
-    lineHeight: 20,
-    maxWidth: 286,
-  },
-  emptyPanel: {
-    width: "100%",
-    maxWidth: 336,
-    paddingHorizontal: 8,
-    paddingVertical: 26,
-    alignItems: "center",
-  },
-  emptyIconWrap: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: "rgba(239, 62, 120, 0.12)",
-    borderWidth: 1,
-    borderColor: SURFACE_BORDER,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 22,
-  },
-  emptyText: {
-    fontSize: 24,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptySubtext: {
-    fontSize: 16,
-    fontFamily: "DMSans-Regular",
-    color: TEXT_MUTED,
-    textAlign: "center",
-    lineHeight: 22,
-    maxWidth: 280,
-  },
-  emptyTrustRow: {
-    marginTop: 16,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-  },
-  emptyTrustPill: {
-    minHeight: 30,
-    borderRadius: 15,
-    paddingHorizontal: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(239, 62, 120, 0.76)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-  },
-  emptyTrustPillQuiet: {
-    minHeight: 30,
-    borderRadius: 15,
-    paddingHorizontal: 10,
-    justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-  },
-  emptyTrustText: {
-    fontSize: 12,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-  emptyTrustTextQuiet: {
-    fontSize: 12,
-    fontFamily: "DMSans-Bold",
-    color: "rgba(255, 255, 255, 0.74)",
-  },
-  emptyActions: {
-    marginTop: 22,
-    gap: 12,
-    width: "100%",
-    maxWidth: 280,
-  },
-  retryButton: {
-    minHeight: 50,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 16,
-    backgroundColor: theme.semanticColors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  retryButtonText: {
-    fontSize: 15,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-  secondaryEmptyButton: {
-    minHeight: 50,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  secondaryEmptyButtonText: {
-    fontSize: 15,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-}));
+const styles = StyleSheet.create({
+  centre: { flex: 1, alignItems: "center", justifyContent: "center" },
+  scroll: { paddingBottom: space.xxl },
+  footer: { gap: space.sm },
+  actions: { flexDirection: "row", gap: space.md },
+  action: { flex: 1 },
+});

@@ -743,14 +743,14 @@ const requiredFiles = [
   },
   {
     path: "src/features/matching/screens/DiscoverScreen.tsx",
+    // Redesign (Dec 7): behaviour, not sentences. Report and Block stay reachable,
+    // filters stay one tap away, and the empty state makes no matching promise.
     markers: [
-      "LaunchStateNotice",
-      "discover-launch-state-notice",
-      "Preference-based discovery",
-      "Visibility settings are respected",
-      "report anything that feels off",
-      "who is currently available",
-      "Privacy settings, profile review, distance filters",
+      "REPORT_LABEL",
+      "BLOCK_LABEL",
+      "/(modals)/report-user",
+      "/(modals)/filters",
+      "You've seen everyone for now",
     ],
   },
   {
