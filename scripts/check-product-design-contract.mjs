@@ -61,16 +61,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/auth/screens/SignInScreen.tsx",
-    markers: [
-      "Welcome back",
-      "verified profiles",
-      "clear account recovery",
-      "Show password",
-      "/(auth)/user-type-selection",
-    ],
-  },
-  {
     path: "src/features/matching/components/EmptyMatchesState.tsx",
     markers: [
       "Mutual matches only",
@@ -380,6 +370,24 @@ const redesignedScreens = [
   {
     path: "src/features/profile/screens/EditProfileScreen.tsx",
     markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
+  },
+  {
+    // Welcome and sign-in rebuilt Dec 6: one photo, one line, two buttons; demo stays gated.
+    path: "app/(auth)/welcome.tsx",
+    markers: ["/(auth)/signup", "/(auth)/signin", "isBetaDemoModeEnabled()", "/(auth)/terms", "/(auth)/privacy"],
+  },
+  {
+    path: "src/features/auth/screens/SignInScreen.tsx",
+    markers: ["Welcome back", "useSignIn", "Show password", "/(auth)/forgot-password", "/(auth)/signup"],
+  },
+  {
+    // The reply never says whether an account exists for the email.
+    path: "app/(auth)/forgot-password.tsx",
+    markers: ["authApi.requestPasswordReset", "If this email is registered", "authValidation.isValidEmail"],
+  },
+  {
+    path: "app/(auth)/reset-password.tsx",
+    markers: ["authApi.updatePassword", "authApi.signOut", "authValidation.isValidPassword", "reset links can expire"],
   },
 ];
 
