@@ -23,7 +23,7 @@ export default function TextField({ label, error, hint, style, onFocus, onBlur, 
         accessibilityLabel={label}
         accessibilityHint={error || hint}
         placeholderTextColor={color.textMuted}
-        selectionColor={color.accentText}
+        selectionColor={color.accent}
         onFocus={(event) => {
           setFocused(true);
           onFocus?.(event);
@@ -56,6 +56,6 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: 16,
   },
-  focused: { borderColor: color.accentText },
+  focused: { borderColor: color.accent, borderWidth: 2 },
   invalid: { borderColor: color.danger },
 });

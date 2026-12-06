@@ -45,9 +45,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs + 2,
     alignSelf: "flex-start",
   },
-  static: { backgroundColor: color.surface },
+  static: { backgroundColor: color.surfaceHigh },
   touch: { minHeight: 40, justifyContent: "center", borderWidth: 1 },
-  idle: { borderColor: color.lineStrong },
-  selected: { borderColor: color.accentText, backgroundColor: color.surfaceHigh },
+  idle: { borderColor: color.lineStrong, backgroundColor: color.surface },
+  selected: { borderColor: color.accent, backgroundColor: color.surfaceHigh },
   pressed: { opacity: 0.85 },
 });

@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
   },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.lineStrong },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   pressed: { backgroundColor: color.surfaceHigh },
   icon: { width: 22, alignItems: "center" },
   label: { flex: 1 },

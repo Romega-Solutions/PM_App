@@ -27,7 +27,7 @@ export default function Header({ title, onBack, right, preview = false, large = 
         ) : null}
         {preview ? (
           <View style={styles.pill} accessibilityLabel="Preview mode with sample profiles">
-            <AppText variant="caption" tone="gold">
+            <AppText variant="caption">
               Preview
             </AppText>
           </View>
@@ -46,8 +46,7 @@ const styles = StyleSheet.create({
   centred: { justifyContent: "center" },
   right: { flexDirection: "row", alignItems: "center", minWidth: 44, justifyContent: "flex-end" },
   pill: {
-    borderWidth: 1,
-    borderColor: color.lineStrong,
+    backgroundColor: color.highlight,
     borderRadius: radius.pill,
     paddingHorizontal: space.sm,
     paddingVertical: 2,

@@ -36,7 +36,7 @@ export default function Button({
   style,
 }: ButtonProps) {
   const inactive = disabled || loading;
-  const textTone = variant === "danger" ? "danger" : "primary";
+  const textTone = variant === "danger" ? "danger" : variant === "primary" ? "onAccent" : "primary";
 
   return (
     <Pressable
@@ -56,7 +56,7 @@ export default function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={color.text} />
+        <ActivityIndicator color={variant === "primary" ? color.onAccent : color.text} />
       ) : (
         <View style={styles.content}>
           {icon}
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   fullWidth: { alignSelf: "stretch" },
   content: { flexDirection: "row", alignItems: "center", gap: space.sm },
   primary: { backgroundColor: color.accent },
-  secondary: { borderWidth: 1, borderColor: color.lineStrong },
+  secondary: { borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.surface },
   ghost: { backgroundColor: "transparent" },
   danger: { borderWidth: 1, borderColor: color.lineStrong },
   pressed: { opacity: 0.85 },

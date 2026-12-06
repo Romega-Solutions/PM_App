@@ -35,5 +35,5 @@ export default function Avatar({ name, uri, size = 48, ring = false }: AvatarPro
 
 const styles = StyleSheet.create({
   base: { backgroundColor: color.surfaceHigh, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  ring: { borderWidth: 2, borderColor: color.accentText },
+  ring: { borderWidth: 2, borderColor: color.accent },
 });

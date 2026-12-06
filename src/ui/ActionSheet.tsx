@@ -75,6 +75,12 @@ const styles = StyleSheet.create({
     marginBottom: space.md,
   },
   title: { marginBottom: space.md },
-  group: { backgroundColor: color.surface, borderRadius: radius.md, overflow: "hidden" },
+  group: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    overflow: "hidden",
+  },
   cancel: { marginTop: space.sm },
 });

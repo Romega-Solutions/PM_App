@@ -2,15 +2,17 @@ import React from "react";
 import { Text, TextProps } from "react-native";
 import { color as palette, type, TypeVariant } from "./tokens";
 
-type Tone = "primary" | "secondary" | "muted" | "accent" | "gold" | "danger";
+type Tone = "primary" | "secondary" | "muted" | "accent" | "verified" | "danger" | "onAccent" | "onInverse";
 
 const toneColor: Record<Tone, string> = {
   primary: palette.text,
   secondary: palette.textSecondary,
   muted: palette.textMuted,
   accent: palette.accentText,
-  gold: palette.gold,
+  verified: palette.verified,
   danger: palette.danger,
+  onAccent: palette.onAccent,
+  onInverse: palette.onInverse,
 };
 
 export type AppTextProps = TextProps & {

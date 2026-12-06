@@ -85,7 +85,14 @@ The database already shows only verified members in discovery (`p.is_verified = 
 
 ## Foundation (built first)
 
-- **Theme:** plum base, raised plum surfaces and the text-safe pink from the rebrand. An 8-point spacing grid with 20px side padding. Cards have a 20px corner radius and buttons 16px.
+- **Theme: light mode first, like the website** (Kirk's decision, Dec 6):
+  - Paper background, white cards and petal for pressed rows and notices.
+  - Plum text, mauve secondary text, one rosas button per screen.
+  - Buri is a fill only (it's too light for text), with plum text on it. The verified mark is luna blue.
+  - Plum is kept for text laid over photos, the app icon and the splash.
+  - An 8-point spacing grid with 20px side padding. Cards have a 20px corner radius and buttons 16px.
+  - A dark version can follow after the beta.
+  - `app.json` switches `userInterfaceStyle` to `light` once the last old dark screen is replaced (Dec 11).
 - **Components** (`src/components/ui/`): Screen, Header, Button (primary, secondary, ghost), IconButton, ListRow, Section, Chip, Avatar, PhotoFrame, Notice, EmptyState, ActionSheet (⋯ menu), TextField.
 - **Scope:** screens change only their view layer. API calls, hooks, stores and Supabase code stay as they are.
 

@@ -26,7 +26,7 @@ export default function Screen({
 
   return (
     <SafeAreaView style={styles.root} edges={edges}>
-      <StatusBar barStyle="light-content" backgroundColor={color.bg} />
+      <StatusBar barStyle="dark-content" backgroundColor={color.bg} />
       {header}
       {scroll ? (
         <ScrollView

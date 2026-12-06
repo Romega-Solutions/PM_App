@@ -25,5 +25,11 @@ export default function Section({ title, children, grouped = true }: SectionProp
 const styles = StyleSheet.create({
   wrap: { marginTop: space.xxl },
   title: { marginBottom: space.sm, marginLeft: space.xs },
-  group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: "hidden" },
+  group: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    overflow: "hidden",
+  },
 });

@@ -38,7 +38,8 @@ export default function PhotoFrame({ source, alt, aspectRatio = 4 / 5, children,
 }
 
 const styles = StyleSheet.create({
-  frame: { width: "100%", borderRadius: radius.lg, overflow: "hidden", backgroundColor: color.surface },
+  frame: { width: "100%", borderRadius: radius.lg, overflow: "hidden", backgroundColor: color.surfaceHigh },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  overlay: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  // Children sit on a plum scrim, so use tone="onInverse" for text laid over the photo
+  overlay: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: color.scrim },
 });

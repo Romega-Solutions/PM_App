@@ -1,25 +1,31 @@
 // PinayMate design tokens for the Dec 2026 redesign (docs/design/app-redesign-plan.md).
 // Colours come from the website's Banig palette (PM_Web src/styles/banig.css).
+// Light mode first, like the website: paper and petal surfaces, plum text.
 // Every text colour below passes WCAG AA (4.5:1) on bg, surface and surfaceHigh.
 
 export const color = {
-  bg: "#340839", // Banig plum
-  surface: "#401745", // cards, sheets
-  surfaceHigh: "#4C2651", // pressed rows, inputs
-  line: "#48204C", // hairlines between rows
-  lineStrong: "#59335C", // input borders, outline buttons
+  bg: "#FFF7FB", // Banig paper
+  surface: "#FFFFFF", // cards, sheets, inputs
+  surfaceHigh: "#FBEEF5", // Banig petal: pressed rows, notices, chips
+  line: "#EAD7E4", // Banig line: hairlines between rows
+  lineStrong: "#A9879E", // input borders, outline buttons (3:1 on paper)
 
-  text: "#FFF7FB", // Banig paper
-  textSecondary: "#C6B4C5", // supporting text (8.7:1 on bg)
-  textMuted: "#B29CB1", // captions, timestamps (6.7:1 on bg, 4.9:1 on surfaceHigh)
+  text: "#340839", // Banig plum (16:1 on paper)
+  textSecondary: "#6B4A6E", // Banig mauve: supporting text (7:1 on paper)
+  textMuted: "#7D6380", // captions, timestamps (5:1 on paper, 4.7:1 on petal)
 
   accent: "#B31460", // Banig rosas: the one primary button per screen
   onAccent: "#FFFFFF", // 6.6:1 on accent
-  accentText: "#F090C6", // links and selected states as text
-  gold: "#ECD6AE", // Banig buri: verified mark, small highlights
-  danger: "#FF8FA8", // error and destructive text
+  accentText: "#8E1050", // Banig rosas-deep: links and selected states as text
+  highlight: "#ECD6AE", // Banig buri: a fill only (too light for text); plum text on it
+  verified: "#1C4EBE", // Banig luna: verified mark
+  danger: "#B42318", // error and destructive text
 
-  overlay: "rgba(28, 4, 31, 0.72)", // behind sheets and on photos
+  // Dark Banig bands, as on the website's plum sections: text laid over photos
+  inverse: "#340839",
+  onInverse: "#FFF7FB",
+  scrim: "rgba(28, 4, 31, 0.55)", // over photos, behind white text
+  overlay: "rgba(52, 8, 57, 0.40)", // behind sheets
 } as const;
 
 export const font = {

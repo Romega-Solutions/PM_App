@@ -6,7 +6,7 @@ export type IconButtonProps = {
   icon: React.ReactNode;
   label: string; // read by screen readers; icon buttons have no visible text
   onPress: () => void;
-  filled?: boolean;
+  filled?: boolean; // a dark round backing, for icons laid over photos
   style?: StyleProp<ViewStyle>;
 };
 
@@ -37,6 +37,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  filled: { backgroundColor: color.overlay },
+  filled: { backgroundColor: color.scrim },
   pressed: { backgroundColor: color.surfaceHigh },
 });

@@ -19,7 +19,8 @@ describe("design tokens", () => {
     textSecondary: color.textSecondary,
     textMuted: color.textMuted,
     accentText: color.accentText,
-    gold: color.gold,
+    accent: color.accent,
+    verified: color.verified,
     danger: color.danger,
   };
 
@@ -33,6 +34,19 @@ describe("design tokens", () => {
 
   it("primary button text meets WCAG AA on the accent fill", () => {
     expect(contrast(color.onAccent, color.accent)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("plum text meets WCAG AA on the buri highlight fill", () => {
+    expect(contrast(color.text, color.highlight)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("text on the plum band meets WCAG AA", () => {
+    expect(contrast(color.onInverse, color.inverse)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("input and outline borders meet the 3:1 non-text contrast rule", () => {
+    expect(contrast(color.lineStrong, color.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(color.lineStrong, color.surface)).toBeGreaterThanOrEqual(3);
   });
 });
 
