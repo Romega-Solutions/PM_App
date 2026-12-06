@@ -104,7 +104,7 @@ The launch-file contract gets the same change. This is Sir Duane's guard, so the
 
 | Day | Work |
 |---|---|
-| Sat Dec 6 | This plan, the components, the contract rewrite |
+| Sat Dec 6 | This plan, the components, the contract rewrite (done: `src/ui`, commit 3604eb2) |
 | Sun Dec 7 | Discover and the full profile view |
 | Mon Dec 8 | Chats, the chat screen, the ⋯ menu |
 | Tue Dec 9 | Sign-up in 5 steps and Get verified |
@@ -120,7 +120,7 @@ The launch-file contract gets the same change. This is Sir Duane's guard, so the
   - #31 (profile photo upload) and Belle's #36 (photo sanitizer) touch the photos step.
   - #28, #30 and #32 are also open.
   - Keeping the API layer untouched limits conflicts. We rebase daily.
-- **Voice and video calls:** if they aren't working for the beta, hide the buttons rather than show a broken screen.
+- **Voice and video calls** are off for launch (launch-state matrix), so the chat screen has no call buttons.
 - **Native-only issues:** the web preview can't show the icons, the splash or the keyboard behaviour, so the Android check on Dec 11 is required.
 
 ## Needed from Sir Robbie and Sir Duane
@@ -129,5 +129,5 @@ The launch-file contract gets the same change. This is Sir Duane's guard, so the
 2. Sir Duane: OK to rewrite the product design contract around behaviour.
 3. Sir Duane: confirm unverified members can browse Discover (they stay hidden from others).
 4. The wording for "I'm a Foreign Man" in sign-up.
-5. Voice and video calls: in or out for the beta.
+5. ~~Voice and video calls~~: answered. `docs/release/PINAYMATE_LAUNCH_STATE_MATRIX.md` says calls are off for launch, so the redesign hides the call buttons.
 6. Replace the swimwear seed photo.
