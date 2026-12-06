@@ -1,5 +1,8 @@
-// Terms overview (redesign, Dec 2026): the light kit, same wording as before.
-// The wording is legal-sensitive; change it only with Sir Robbie and Sir Duane.
+// Terms of Service (redesign, Dec 2026).
+// DRAFT WORDING (Dec 7, 2026), pending Sir Robbie and Sir Duane: built from the
+// website's Terms (PM_Web LegalModal) plus 18+, the "not a marriage or
+// introduction agency" line, and in-app account controls. Legal-sensitive:
+// change it only with their approval.
 import { useRouter } from "expo-router";
 import { AlertTriangle } from "lucide-react-native";
 import React, { useState } from "react";
@@ -7,23 +10,56 @@ import { Linking, StyleSheet, View } from "react-native";
 import { AppText, Button, Header, Notice, Screen, color, radius, space } from "@/src/ui";
 
 const SUPPORT_EMAIL = "support@pinaymate.com";
+const LAST_UPDATED = "December 7, 2026";
 
 const termsSections = [
   {
-    title: "Early-access product",
-    body: "PinayMate is built for intentional matching. Creating a profile does not guarantee live matches, account approval, or uninterrupted availability.",
+    title: "What PinayMate is",
+    body: "PinayMate is a bridge between the Philippines and the world, where Filipinas and people from abroad get to know each other as equals. PinayMate is not a marriage or introduction agency. We do not arrange or broker marriages, and members may not use PinayMate to offer, sell, or arrange a marriage.",
+  },
+  {
+    title: "Agreeing to these terms",
+    body: "By creating an account or using PinayMate, you agree to these Terms and our Privacy Policy. If you do not agree, please do not use PinayMate.",
+  },
+  {
+    title: "Who can join",
+    body: "You must be at least 18 years old and legally able to agree to these terms. You may have one account, and it must be about you.",
+  },
+  {
+    title: "Your account",
+    body: "Keep your password private and your profile accurate and up to date. You are responsible for what happens in your account. Do not share your account or use someone else's.",
   },
   {
     title: "Respectful behavior",
-    body: "Members must use honest profile information, respectful messages, and clear intent. Harassment, impersonation, explicit pressure, scams, and money requests are not allowed.",
+    body: "Members must use honest profile information, respectful messages, and clear intent. Harassment, impersonation, explicit pressure, scams, and money requests are not allowed. Do not post false or offensive content, send spam or advertising, or use PinayMate for anything illegal.",
+  },
+  {
+    title: "Your content",
+    body: "You own the photos and words you post. You let PinayMate show and use them to run the service, for example to show your profile to other members. We may remove content that breaks these terms.",
   },
   {
     title: "Safety actions",
     body: "Reports, blocks, and unmatches may be reviewed by support. We may restrict accounts that create safety, fraud, or platform-integrity risk.",
   },
   {
-    title: "Account control",
-    body: "You can update profile details, manage privacy settings, and request account deletion review from the app when the relevant account tools are available.",
+    title: "Early-access product",
+    body: "PinayMate is built for intentional connection. Creating a profile does not guarantee live matches, account approval, or uninterrupted availability. Some features may be available only in some regions or access groups.",
+  },
+  {
+    title: "Paid features",
+    body: "Any paid plan, with its price, billing, cancellation, and refund terms, will be shown before you pay. Prices shown anywhere else are for information only.",
+  },
+  {
+    title: "Ending your account",
+    body: "You can request account deletion in Privacy settings or by emailing support. We may suspend or close accounts that break these terms or put members or PinayMate at risk.",
+  },
+  {
+    title: "Limits of our responsibility",
+    body: "PinayMate is provided as is. We are not responsible for other members' conduct, the accuracy of their profiles, or what happens in relationships or meetings that start on PinayMate, to the extent the law allows.",
+  },
+  {
+    title: "Changes and questions",
+    body: `We may update these terms. The date at the top shows the latest version, and we will tell you in the app about important changes. Questions? Email ${SUPPORT_EMAIL}.`,
   },
 ];
 
@@ -60,11 +96,10 @@ export default function TermsScreen() {
     >
       <View style={styles.intro}>
         <AppText variant="title" accessibilityRole="header">
-          Use PinayMate with clear intent and respect
+          Terms of Service
         </AppText>
-        <AppText tone="secondary">
-          This overview explains expected product behavior and member conduct. It is written plainly so people know
-          what they are agreeing to before creating a profile.
+        <AppText variant="small" tone="muted">
+          Last updated {LAST_UPDATED}
         </AppText>
       </View>
 
@@ -74,7 +109,8 @@ export default function TermsScreen() {
           <AppText variant="bodyStrong">Not a safety guarantee</AppText>
           <AppText variant="small" tone="secondary">
             Verification, reporting, and profile review reduce risk, but they cannot guarantee another member&apos;s
-            identity, behavior, or intent. Stay cautious and report anything suspicious.
+            identity, behavior, or intent. Never send money, passwords, codes, or private documents to someone you
+            met here, and report anything suspicious.
           </AppText>
         </View>
       </View>
@@ -82,7 +118,9 @@ export default function TermsScreen() {
       <View style={styles.list}>
         {termsSections.map((section, index) => (
           <View key={section.title} style={[styles.row, index > 0 && styles.rowLine]}>
-            <AppText variant="bodyStrong">{section.title}</AppText>
+            <AppText variant="bodyStrong" accessibilityRole="header">
+              {section.title}
+            </AppText>
             <AppText variant="small" tone="secondary">
               {section.body}
             </AppText>
@@ -94,7 +132,7 @@ export default function TermsScreen() {
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm, paddingTop: space.sm, paddingBottom: space.xl },
+  intro: { gap: space.xs, paddingTop: space.sm, paddingBottom: space.xl },
   callout: {
     flexDirection: "row",
     gap: space.md,

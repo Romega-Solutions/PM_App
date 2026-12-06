@@ -1,28 +1,57 @@
-// Privacy overview (redesign, Dec 2026): the light kit, same wording as before.
-// The wording is legal-sensitive; change it only with Sir Robbie and Sir Duane.
+// Privacy Policy (redesign, Dec 2026).
+// DRAFT WORDING (Dec 7, 2026), pending Sir Robbie and Sir Duane: built from the
+// website's Privacy Policy (PM_Web LegalModal) plus what the app stores, that
+// reports from a chat include the conversation, and Philippine Data Privacy Act
+// rights. Legal-sensitive: change it only with their approval.
 import { useRouter } from "expo-router";
-import { AlertTriangle, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react-native";
+import { AlertTriangle } from "lucide-react-native";
 import React, { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { AppText, Button, Header, Notice, Screen, color, radius, space } from "@/src/ui";
 
 const SUPPORT_EMAIL = "support@pinaymate.com";
+const LAST_UPDATED = "December 7, 2026";
 
-const privacyHighlights = [
+const privacySections = [
   {
-    title: "Profile visibility",
-    body: "Your profile is used for matching and can be limited through privacy settings after sign in.",
-    Icon: EyeOff,
+    title: "What we collect",
+    body: "Your email and password (stored securely; we can't read your password), your name, age, whether you're a Filipina or a member abroad, and your city. Your photos and the profile details you add, such as work, education, and what you're looking for. Your discovery preferences, likes, passes, matches, and messages. Reports and blocks you make, and the selfie and photo ID you send for verification.",
+  },
+  {
+    title: "How we use it",
+    body: "To run your account, show you to other members, suggest people to meet, deliver messages, keep members safe, prevent fraud, and answer support requests. We do not sell your personal information.",
+  },
+  {
+    title: "What other members see",
+    body: "Your first name, age, city, photos, and the profile details you add. Your email, last name, verification uploads, and reports are never shown to other members. In Privacy settings you can hide yourself from Discover, hide your distance, hide when you're active, and turn off read receipts.",
   },
   {
     title: "Verification details",
-    body: "Identity and verification uploads are treated as private review material, not public profile content.",
-    Icon: LockKeyhole,
+    body: "Identity and verification uploads are treated as private review material, not public profile content. We use them only to review your verification and to prevent fraud.",
   },
   {
     title: "Safety reports",
-    body: "Reports are sent for support review. The reported member is not told who made the report.",
-    Icon: ShieldCheck,
+    body: "Reports are sent for support review. The reported member is not told who made the report. When you report someone from a chat, the report includes that conversation, so support can read its messages to review what happened.",
+  },
+  {
+    title: "Who we share it with",
+    body: "Service providers that run PinayMate for us, such as secure hosting, database, and email delivery, and only for that work. We may also share information when the law requires it, to protect someone's safety, or with your permission.",
+  },
+  {
+    title: "Keeping it safe",
+    body: "We use access controls, data-permission rules, and encrypted connections to protect your information, and we keep improving these safeguards.",
+  },
+  {
+    title: "Keeping and deleting it",
+    body: "We keep your information while your account is open. You can request account deletion in Privacy settings or by emailing support. We may keep some records, such as safety reports, for as long as needed to protect members or meet legal duties.",
+  },
+  {
+    title: "Your rights",
+    body: `Under the Philippine Data Privacy Act of 2012, you can ask what information we hold about you, get a copy, correct it, object to how we use it, or ask us to delete it. Email ${SUPPORT_EMAIL}. You can also complain to the National Privacy Commission.`,
+  },
+  {
+    title: "Changes",
+    body: "We may update this policy. The date at the top shows the latest version, and we will tell you in the app about important changes.",
   },
 ];
 
@@ -59,11 +88,10 @@ export default function PrivacyScreen() {
     >
       <View style={styles.intro}>
         <AppText variant="title" accessibilityRole="header">
-          How PinayMate handles your information
+          Privacy Policy
         </AppText>
-        <AppText tone="secondary">
-          This is a plain-language overview for launch. It explains the product behavior users can expect, without
-          replacing formal legal terms.
+        <AppText variant="small" tone="muted">
+          Last updated {LAST_UPDATED}
         </AppText>
       </View>
 
@@ -79,32 +107,23 @@ export default function PrivacyScreen() {
       </View>
 
       <View style={styles.list}>
-        {privacyHighlights.map(({ title, body, Icon }, index) => (
-          <View key={title} style={[styles.row, index > 0 && styles.rowLine]}>
-            <Icon size={20} color={color.textSecondary} />
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong">{title}</AppText>
-              <AppText variant="small" tone="secondary">
-                {body}
-              </AppText>
-            </View>
+        {privacySections.map((section, index) => (
+          <View key={section.title} style={[styles.row, index > 0 && styles.rowLine]}>
+            <AppText variant="bodyStrong" accessibilityRole="header">
+              {section.title}
+            </AppText>
+            <AppText variant="small" tone="secondary">
+              {section.body}
+            </AppText>
           </View>
         ))}
-      </View>
-
-      <View style={styles.block}>
-        <AppText variant="bodyStrong">What you can control</AppText>
-        <AppText variant="small" tone="secondary">
-          After creating an account, you can update profile details, manage privacy settings, request account deletion
-          review, and contact support about privacy or safety questions.
-        </AppText>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm, paddingTop: space.sm, paddingBottom: space.xl },
+  intro: { gap: space.xs, paddingTop: space.sm, paddingBottom: space.xl },
   callout: {
     flexDirection: "row",
     gap: space.md,
@@ -113,14 +132,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceHigh,
   },
   list: {
-    marginTop: space.xl,
+    marginVertical: space.xl,
     borderRadius: radius.md,
     backgroundColor: color.surface,
     borderWidth: 1,
     borderColor: color.line,
   },
-  row: { flexDirection: "row", gap: space.md, padding: space.lg },
+  row: { gap: space.xs, padding: space.lg },
   rowLine: { borderTopWidth: 1, borderTopColor: color.line },
   flex: { flex: 1, gap: space.xs },
-  block: { gap: space.xs, marginTop: space.xl, paddingBottom: space.lg },
 });

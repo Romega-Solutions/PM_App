@@ -342,13 +342,13 @@ const redesignedScreens = [
     markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
   },
   {
-    // Terms and privacy overviews rebuilt Dec 7 on the light kit; wording unchanged.
+    // Terms and privacy rebuilt Dec 7 on the light kit; draft wording pending Sir Robbie and Sir Duane.
     path: "app/(auth)/terms.tsx",
-    markers: ["Not a safety guarantee", "Early-access product", "support@pinaymate.com", "/(auth)/privacy"],
+    markers: ["Not a safety guarantee", "not a marriage or introduction agency", "at least 18 years old", "support@pinaymate.com", "/(auth)/privacy"],
   },
   {
     path: "app/(auth)/privacy.tsx",
-    markers: ["Keep sensitive details off chat", "Safety reports", "support@pinaymate.com", "/(auth)/terms"],
+    markers: ["Keep sensitive details off chat", "Safety reports", "Data Privacy Act of 2012", "support@pinaymate.com", "/(auth)/terms"],
   },
   {
     // Welcome and sign-in rebuilt Dec 6: one photo, one line, two buttons; demo stays gated.
