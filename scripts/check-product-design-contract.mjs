@@ -156,19 +156,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "app/(modals)/report-user.tsx",
-    markers: [
-      "What support receives",
-      "does not",
-      "ask for passwords, payment details, or ID documents",
-      "does not promise an instant moderation action",
-      "not an",
-      "emergency channel",
-      "Retry block",
-      "Reports help moderation review patterns",
-    ],
-  },
-  {
     path: "src/features/messaging/screens/VoiceCallScreen.tsx",
     markers: [
       "Keep this chat in messages",
@@ -364,8 +351,9 @@ const redesignedScreens = [
     markers: ["Filipinas and people from abroad get to", "know each other as equals", "not a marriage or introduction agency", "/(auth)/terms", "/(auth)/privacy"],
   },
   {
-    path: "app/(main)/profile-settings/preferences.tsx",
-    markers: ["Stepper", "RELATIONSHIP_GOAL_OPTIONS", "accountApi.savePreferences", "saveDemoMatchPreferences", "Matches aren't guaranteed."],
+    // Shared by Profile > Discovery preferences and the Discover filters modal.
+    path: "src/features/profile/screens/DiscoveryPreferencesScreen.tsx",
+    markers: ["Stepper", "Close filters", "RELATIONSHIP_GOAL_OPTIONS", "accountApi.savePreferences", "saveDemoMatchPreferences", "Matches aren't guaranteed."],
   },
   {
     path: "src/features/profile/screens/EditProfileScreen.tsx",
@@ -388,6 +376,12 @@ const redesignedScreens = [
   {
     path: "app/(auth)/reset-password.tsx",
     markers: ["authApi.updatePassword", "authApi.signOut", "authValidation.isValidPassword", "reset links can expire"],
+  },
+  {
+    // Report and filters rebuilt Dec 6. Report keeps block-after-report, retry block
+    // without a duplicate report, preview-only receipts, and the honest limits.
+    path: "app/(modals)/report-user.tsx",
+    markers: ["reportSafetyConcern", "blockAfterReport", "Retry block", "isSeedReport", "not an emergency channel", "does not promise an instant moderation action", "No passwords, payment details or ID numbers."],
   },
 ];
 
