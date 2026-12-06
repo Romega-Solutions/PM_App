@@ -116,7 +116,7 @@ const requiredFiles = [
       "markAsRead",
       "void markAsRead()",
       "setCreatedConversationId(sentMessage.conversation_id)",
-      "Photo sharing unlocks after your first text starts this matched conversation",
+      "PHOTO_AFTER_FIRST_MESSAGE",
     ],
   },
   {

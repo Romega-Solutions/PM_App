@@ -46,6 +46,8 @@ interface UseMessagesReturn {
   addMessage: (message: Message) => void;
 }
 
+const NO_MESSAGES: Message[] = [];
+
 export function useMessages({
   conversationId,
   userId,
@@ -57,8 +59,10 @@ export function useMessages({
     ? isSeedConversationId(conversationId)
     : false;
   // Grab global cached messages for instant rendering
-  const cachedMessages = useMessageStore((state) => 
-    conversationId ? state.messagesByConversation[conversationId] || [] : []
+  // One shared empty array: a fresh [] per render makes the store selector
+  // return a new value every time and loops (a new match has no conversation yet).
+  const cachedMessages = useMessageStore((state) =>
+    conversationId ? state.messagesByConversation[conversationId] || NO_MESSAGES : NO_MESSAGES
   );
   
   const setMessagesToStore = useMessageStore((state) => state.setMessages);

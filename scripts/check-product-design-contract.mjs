@@ -222,22 +222,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/messaging/screens/ChatScreen.tsx",
-    markers: [
-      "Write the first message...",
-      "Type a respectful message...",
-      "Messaging paused while this finishes...",
-      "Message was not sent. Check your connection, review the text, and try again.",
-      "Photo sharing unlocks after your first text starts this matched conversation",
-      "Photo sharing available after first message",
-      "Only send photos you are comfortable sharing in this chat",
-      "Never",
-      "Report safety concern",
-      "Block member",
-      "Unmatch only",
-    ],
-  },
-  {
     path: "src/features/messaging/components/MessageBubble.tsx",
     markers: [
       "Private chat photo",
@@ -428,6 +412,27 @@ const redesignedScreens = [
     path: "src/features/matching/components/ProfileView.tsx",
     markers: ['from "@/src/ui"', "onMore", "More options for"],
   },
+  {
+    // Rebuilt Dec 8: the Chats tab merges Liked You and Messages. New matches
+    // sit in a row of photos; conversations are a plain list.
+    path: "src/features/messaging/screens/ChatsScreen.tsx",
+    markers: ["New matches", "preview={usingSeed}", "Go to Discover", "isSeedConversationId", "SEARCH_THRESHOLD"],
+  },
+  {
+    // Rebuilt Dec 8: Report, Block and Unmatch in the ... menu, the safety tip once
+    // in an empty chat, no call buttons (calls are off for the beta).
+    path: "src/features/messaging/screens/ChatScreen.tsx",
+    markers: [
+      "REPORT_LABEL",
+      "BLOCK_LABEL",
+      "UNMATCH_LABEL",
+      "ActionSheet",
+      "SAFETY_TIP",
+      "/(modals)/report-user",
+      "setInputText(messageText)",
+    ],
+    forbiddenMarkers: ["/voice-call", "/video-call"],
+  },
 ];
 
 const redesignCopyMarkers = [
@@ -517,6 +522,11 @@ for (const screen of redesignedScreens) {
   for (const marker of screen.markers) {
     if (!content.includes(marker)) {
       failures.push(`${screen.path} missing behaviour marker: ${marker}`);
+    }
+  }
+  for (const marker of screen.forbiddenMarkers ?? []) {
+    if (content.includes(marker)) {
+      failures.push(`${screen.path} contains removed behaviour: ${marker}`);
     }
   }
   const noticeCount = (content.match(/<Notice/g) ?? []).length;

@@ -370,7 +370,7 @@ export const DiscoverScreen: React.FC = () => {
       }
     }
 
-    router.push("/(main)/likes");
+    router.push("/(main)/messages");
   }, [demoUserType, matchedProfile, router]);
 
   const openFilters = useCallback(() => router.push("/(modals)/filters"), [router]);
