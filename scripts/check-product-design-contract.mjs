@@ -342,6 +342,15 @@ const redesignedScreens = [
     markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
   },
   {
+    // Terms and privacy overviews rebuilt Dec 7 on the light kit; wording unchanged.
+    path: "app/(auth)/terms.tsx",
+    markers: ["Not a safety guarantee", "Early-access product", "support@pinaymate.com", "/(auth)/privacy"],
+  },
+  {
+    path: "app/(auth)/privacy.tsx",
+    markers: ["Keep sensitive details off chat", "Safety reports", "support@pinaymate.com", "/(auth)/terms"],
+  },
+  {
     // Welcome and sign-in rebuilt Dec 6: one photo, one line, two buttons; demo stays gated.
     path: "app/(auth)/welcome.tsx",
     markers: ["/(auth)/signup", "/(auth)/signin", "isBetaDemoModeEnabled()", "/(auth)/terms", "/(auth)/privacy"],
