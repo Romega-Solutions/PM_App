@@ -34,13 +34,7 @@ const requiredFiles = [
   },
   {
     path: "src/features/account/screens/PreferencesScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "account-preferences-launch-state-notice",
-      "Preference-based discovery",
-      "do not guarantee a match",
-      "account availability",
-    ],
+    markers: ["usePreferences", "savePreferences", "GOAL_OPTIONS"],
   },
   {
     path: "src/features/account/screens/VerificationUploadScreen.tsx",
@@ -55,26 +49,15 @@ const requiredFiles = [
   },
   {
     path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
-    markers: [
-      "Profile setup complete",
-      "Matching can still vary",
-      "Enter PinayMate",
-      "Review settings first",
-    ],
+    markers: ["useWelcomeData", "You're hidden from others until you're verified.", "/(main)"],
   },
   {
     path: "src/features/auth/screens/SignUpScreen.tsx",
-    markers: [
-      "Start with email signup",
-      "Email signup is the active path",
-    ],
+    markers: ["useSignUp", "needsVerification", "/(auth)/verify-email"],
   },
   {
     path: "src/features/auth/screens/VerifyEmailScreen.tsx",
-    markers: [
-      "Email verification confirms sign-in and keeps your account protected",
-      "does not publish your profile",
-    ],
+    markers: ["email_confirmed_at", "resendVerificationEmail", "/(auth)/verification-success"],
   },
   {
     path: "app/(auth)/verify-phone.tsx",
@@ -209,7 +192,7 @@ const requiredFiles = [
     path: "scripts/check-product-design-contract.mjs",
     markers: [
       "PM_App product design contract",
-      "Preference-based discovery",
+      "redesignedScreens",
       "Private chat photo",
       "PRODUCT_DESIGN_QA_STANDARD.md",
     ],

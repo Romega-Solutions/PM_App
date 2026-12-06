@@ -81,6 +81,8 @@ Patterns behind it:
 
 Phone and ID verification move to **Get verified** on Profile. Location becomes a permission prompt on first use of Discover, with city as the fallback.
 
+**Built Dec 6:** step 1 also asks "I am" (the old who-are-you screen now redirects to it). Step 2 asks age, not birthday, because the database stores age; city is saved as a manual location, so the location screen is no longer in sign-up. Distance keeps its default (50 km). "Get verified" on step 5 opens the existing verification upload until Profile is rebuilt.
+
 The database already shows only verified members in discovery (`p.is_verified = TRUE` in the discovery read model). So unverified people stay hidden from others without a backend change.
 
 ## Foundation (built first)

@@ -149,7 +149,7 @@ export default function Welcome() {
           <BanigEdge height={12} style={styles.banigEdge} />
           <PrimaryButton
             title="Start Profile Setup"
-            onPress={() => router.push("/(auth)/user-type-selection")}
+            onPress={() => router.push("/(auth)/signup")}
             accessibilityLabel="Start PinayMate profile setup"
             accessibilityHint="Starts onboarding for your PinayMate profile"
           />

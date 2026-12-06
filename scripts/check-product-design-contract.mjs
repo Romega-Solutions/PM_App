@@ -52,18 +52,6 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/account/screens/PreferencesScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "account-preferences-launch-state-notice",
-      "Preference-based discovery",
-      "Preferences guide discovery",
-      "do not guarantee visibility, chat, or a match",
-      "do not override privacy settings, profile review",
-      "account availability",
-    ],
-  },
-  {
     path: "src/features/account/screens/VerificationUploadScreen.tsx",
     markers: [
       "LaunchStateNotice",
@@ -75,34 +63,6 @@ const requiredFiles = [
       "verified badge appears only after approval",
       "Submitting files does not automatically approve a verified badge",
       "Skipping verification does not block setup",
-    ],
-  },
-  {
-    path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
-    markers: [
-      "Profile setup complete",
-      "clearer discovery",
-      "Matching can still vary",
-      "Enter PinayMate",
-      "Review safety and settings",
-    ],
-  },
-  {
-    path: "src/features/auth/screens/SignUpScreen.tsx",
-    markers: [
-      "Create your",
-      "Start with email signup",
-      "adjust privacy, verification, and discovery settings",
-      "Email signup is the active path",
-    ],
-  },
-  {
-    path: "src/features/auth/screens/VerifyEmailScreen.tsx",
-    markers: [
-      "Email verification confirms sign-in and keeps your account protected",
-      "does not publish your profile",
-      "enable matching",
-      "open paid features",
     ],
   },
   {
@@ -122,14 +82,6 @@ const requiredFiles = [
       "clear account recovery",
       "Show password",
       "/(auth)/user-type-selection",
-    ],
-  },
-  {
-    path: "src/components/auth/VerifyEmailHeader.tsx",
-    markers: [
-      "Check your email",
-      "Email verification step",
-      "Tap the newest link to protect your profile setup",
     ],
   },
   {
@@ -398,6 +350,7 @@ const redesignKitFiles = [
   "src/ui/Button.tsx",
   "src/ui/ActionSheet.tsx",
   "src/ui/Notice.tsx",
+  "src/ui/SetupStep.tsx",
 ];
 
 // path -> behaviour markers that must stay in the rebuilt screen
@@ -432,6 +385,35 @@ const redesignedScreens = [
       "setInputText(messageText)",
     ],
     forbiddenMarkers: ["/voice-call", "/video-call"],
+  },
+  // Sign-up in 5 steps (Dec 6). Each step uses SetupStep; guidance paragraphs are gone.
+  {
+    path: "src/features/auth/screens/SignUpScreen.tsx",
+    markers: ["step={1}", "USER_TYPE_OPTIONS", "/(auth)/terms", "/(auth)/privacy", "authValidation.isValidPassword"],
+  },
+  {
+    path: "src/features/auth/screens/VerifyEmailScreen.tsx",
+    markers: ["Check your email", "handleManualCheck", "handleResend", "isBetaDemoModeEnabled()"],
+  },
+  {
+    path: "src/features/auth/screens/VerificationSuccessScreen.tsx",
+    markers: ["ensureUserProfile", "getNextSetupRoute", "Email confirmed"],
+  },
+  {
+    path: "src/features/account/screens/AccountBasicInfoScreen.tsx",
+    markers: ["step={2}", "accountApi.saveBasicInfo", 'locationType: "manual"', "adults 18 and older"],
+  },
+  {
+    path: "src/features/account/screens/AccountProfilePhotosScreen.tsx",
+    markers: ["step={3}", "MIN_PHOTOS = 2", "useProfilePhotos", "/(auth)/account-setup/preferences"],
+  },
+  {
+    path: "src/features/account/screens/PreferencesScreen.tsx",
+    markers: ["step={4}", "GOAL_OPTIONS", "usePreferences", '"dating"'],
+  },
+  {
+    path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
+    markers: ["step={5}", "GET_VERIFIED_TITLE", "You're hidden from others until you're verified.", "verification-upload"],
   },
 ];
 
