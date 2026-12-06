@@ -45,11 +45,19 @@ Sign-up says "you agree to the Terms and Privacy Policy", but both app pages wer
 | Changes | New |
 | Removed | "This is a plain-language overview for launch… without replacing formal legal terms" and the old three-item overview |
 
-## Decisions needed
+## Kirk's answers (December 7, 2026)
 
-1. Approve or edit the wording above.
-2. Is "not a marriage or introduction agency" plus "members may not use PinayMate to offer, sell, or arrange a marriage" right for the Anti-Mail Order Spouse Act (RA 10906)?
-3. Who is the Data Protection Officer, and should a DPO email be listed instead of support@pinaymate.com?
-4. How long are deleted accounts' records, reports and verification uploads actually kept? The draft says only "as long as needed".
-5. Which service providers should be named (for example Supabase for hosting and database)?
-6. Should the website's Terms and Privacy Policy be updated to match, and given a direct link?
+| Question | Answer | Done in the app |
+| --- | --- | --- |
+| Agency wording right under RA 10906? | Yes | Kept as drafted |
+| Data Protection Officer? | There is none | Contact stays support@pinaymate.com |
+| How long records are kept? | Use the standard practice of other apps and websites | Account data deleted or anonymized within 30 days of a deletion request; verification selfie and photo ID deleted within 30 days after review (unless needed for a fraud investigation); safety records such as reports and blocks kept up to 3 years, longer only if the law requires it |
+| Which providers to name? | Supabase | "Supabase, which stores our database and photos and sends our sign-in emails" |
+| Update the website to match, with a direct link? | Yes | Being done separately in PM_Web |
+
+## Still needs Sir Robbie and Sir Duane
+
+1. Approve the wording as a whole.
+2. **Make the retention periods true in practice.** Deletion requests are handled by support today; someone must delete account data within 30 days, delete verification uploads after review, and purge safety records after 3 years. Otherwise the policy promises something we don't do.
+3. **No DPO.** The Philippine Data Privacy Act and National Privacy Commission rules expect a personal information controller to designate a Data Protection Officer. Worth confirming with whoever handles legal.
+4. If the web version of the app is hosted on Vercel, decide whether to name Vercel too.

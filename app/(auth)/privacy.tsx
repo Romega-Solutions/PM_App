@@ -2,7 +2,8 @@
 // DRAFT WORDING (Dec 7, 2026), pending Sir Robbie and Sir Duane: built from the
 // website's Privacy Policy (PM_Web LegalModal) plus what the app stores, that
 // reports from a chat include the conversation, and Philippine Data Privacy Act
-// rights. Legal-sensitive: change it only with their approval.
+// rights. Kirk's answers (Dec 7): no DPO, so support is the contact; standard
+// retention periods; Supabase named. Legal-sensitive: change it only with their approval.
 import { useRouter } from "expo-router";
 import { AlertTriangle } from "lucide-react-native";
 import React, { useState } from "react";
@@ -35,7 +36,7 @@ const privacySections = [
   },
   {
     title: "Who we share it with",
-    body: "Service providers that run PinayMate for us, such as secure hosting, database, and email delivery, and only for that work. We may also share information when the law requires it, to protect someone's safety, or with your permission.",
+    body: "Supabase, which stores our database and photos and sends our sign-in emails for us, and only for that work. We may also share information when the law requires it, to protect someone's safety, or with your permission.",
   },
   {
     title: "Keeping it safe",
@@ -43,7 +44,7 @@ const privacySections = [
   },
   {
     title: "Keeping and deleting it",
-    body: "We keep your information while your account is open. You can request account deletion in Privacy settings or by emailing support. We may keep some records, such as safety reports, for as long as needed to protect members or meet legal duties.",
+    body: "We keep your information while your account is open. You can request account deletion in Privacy settings or by emailing support. Within 30 days of your request, we delete or anonymize your profile, photos, and messages. We delete your verification selfie and photo ID within 30 days after the review is finished, unless we need them to investigate fraud. We may keep safety records, such as reports and blocks, for up to 3 years to protect members, and longer only if the law requires it.",
   },
   {
     title: "Your rights",
