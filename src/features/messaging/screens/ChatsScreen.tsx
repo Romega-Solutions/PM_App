@@ -144,8 +144,13 @@ export const ChatsScreen: React.FC = () => {
       });
   }, [currentUserId, demoMessagesByConversation, demoUserType, hiddenDemoConversationIds]);
 
+  // The preview only fills an empty screen: a real user with a live match sees
+  // that match, even before the first chat exists.
   const usingSeed =
-    (isDemoMode || isBetaDemoModeEnabled()) && !loading && (Boolean(error) || conversations.length === 0);
+    (isDemoMode || isBetaDemoModeEnabled()) &&
+    !loading &&
+    liveMatches.length === 0 &&
+    (Boolean(error) || conversations.length === 0);
   const chats: ConversationWithUser[] = (usingSeed ? seedConversations : conversations).filter(
     (conv) => Boolean(conv.other_user),
   );

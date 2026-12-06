@@ -4,10 +4,10 @@
  * Discovery preferences later. Saving still goes through usePreferences.
  */
 import type { UserType } from "@/src/features/auth/api/authApi";
-import { AppText, Chip, SetupStep, Stepper, space } from "@/src/ui";
+import { AppText, Chip, Notice, SetupStep, Stepper, space } from "@/src/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { usePreferences } from "../hooks/usePreferences";
 
 const MIN_AGE = 18;
@@ -26,6 +26,7 @@ export default function PreferencesScreen() {
   const params = useLocalSearchParams<{ userType?: string }>();
   const userType = params.userType as UserType;
   const { form, setField, isValid, loading, savePreferences } = usePreferences();
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (userType !== "filipina" && userType !== "foreigner") {
@@ -35,15 +36,18 @@ export default function PreferencesScreen() {
 
   const handleNext = async () => {
     if (!isValid) return;
+    setSaveError(null);
     try {
       const result = await savePreferences();
       if (result?.ok) {
         router.push({ pathname: "/(auth)/account-setup/welcome-complete", params: { userType } });
+        return;
       }
     } catch {
       console.error("Saving preferences failed.");
-      Alert.alert("Not saved", "Check your connection and try again.");
     }
+    // Shown inline: Alert.alert does nothing on web.
+    setSaveError("Not saved. Check your connection and try again.");
   };
 
   if (userType !== "filipina" && userType !== "foreigner") return null;
@@ -96,6 +100,8 @@ export default function PreferencesScreen() {
           />
         </View>
       </View>
+
+      {saveError ? <Notice text={saveError} /> : null}
     </SetupStep>
   );
 }

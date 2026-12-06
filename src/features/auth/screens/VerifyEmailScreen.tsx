@@ -6,9 +6,9 @@ import { useSignupStore } from "@/src/stores/signupStore";
 import { useAuthStore } from "@/src/stores/authStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { MailCheck } from "lucide-react-native";
-import { AppText, Button, Screen, color, radius, space } from "@/src/ui";
+import { AppText, Button, Notice, Screen, color, radius, space } from "@/src/ui";
 
 // Between sign-up steps 1 and 2 (redesign, Dec 2026). Email verification is a
 // system step, so it has no step number. Polling and resend logic are unchanged.
@@ -30,6 +30,9 @@ export default function VerifyEmailScreen() {
 
   const didNavigate = useRef(false);
   const [isCheckingManually, setIsCheckingManually] = useState(false);
+  // Messages are shown inline: Alert.alert does nothing on web.
+  const [status, setStatus] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
     null,
   );
@@ -45,12 +48,7 @@ export default function VerifyEmailScreen() {
         setFirstName(storedData.firstName);
         setUserType(storedData.userType);
       } else {
-        Alert.alert("Session Expired", "Please sign up again.", [
-          {
-            text: "OK",
-            onPress: () => router.replace("/(auth)/signup"),
-          },
-        ]);
+        setSessionExpired(true);
       }
     }
   }, [email, firstName, getSignupData, router, userType]);
@@ -113,6 +111,7 @@ export default function VerifyEmailScreen() {
 
   const handleManualCheck = async () => {
     try {
+      setStatus(null);
       setIsCheckingManually(true);
 
       const {
@@ -134,30 +133,12 @@ export default function VerifyEmailScreen() {
         return;
       }
 
-      Alert.alert(
-        "Not verified yet",
-        "Tap the newest link in your email, then try again. Verified in another browser? Sign in instead.",
-        [
-          {
-            text: "Open Email",
-            onPress: openEmailApp,
-          },
-          {
-            text: "Back to Sign In",
-            onPress: handleBackToSignIn,
-          },
-          {
-            text: "OK",
-            style: "cancel",
-          },
-        ],
+      setStatus(
+        "Not verified yet. Tap the newest link in your email. Verified in another browser? Sign in instead.",
       );
     } catch {
       console.error("Manual email verification check failed.");
-      Alert.alert(
-        "Couldn't check",
-        "Check your connection and try again.",
-      );
+      setStatus("Couldn't check. Check your connection and try again.");
     } finally {
       setIsCheckingManually(false);
     }
@@ -183,20 +164,18 @@ export default function VerifyEmailScreen() {
 
   const handleResend = async () => {
     if (!email) {
-      Alert.alert("Error", "No email address found");
+      setStatus("No email address found. Sign up again.");
       return;
     }
 
+    setStatus(null);
     try {
       await authApi.resendVerificationEmail(email);
 
-      Alert.alert(
-        "Email sent",
-        "We sent a new link. It works for 1 hour.",
-      );
+      setStatus("Email sent. We sent a new link. It works for 1 hour.");
     } catch {
       console.error("Verification email resend failed.");
-      Alert.alert("Error", "Something went wrong. Please try again.");
+      setStatus("The link wasn't sent. Please try again.");
     }
   };
 
@@ -242,6 +221,14 @@ export default function VerifyEmailScreen() {
         <AppText variant="small" tone="muted" align="center">
           This screen moves on by itself once you do.
         </AppText>
+        {sessionExpired ? (
+          <>
+            <Notice text="Your sign-up session expired. Please sign up again." />
+            <Button label="Sign up again" onPress={() => router.replace("/(auth)/signup")} />
+          </>
+        ) : status ? (
+          <Notice text={status} onDismiss={() => setStatus(null)} />
+        ) : null}
         <Button label="Back to sign in" variant="ghost" onPress={handleBackToSignIn} />
       </View>
     </Screen>

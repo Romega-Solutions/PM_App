@@ -6,10 +6,9 @@
 import { accountApi } from "@/src/features/account/api/accountApi";
 import type { UserType } from "@/src/features/auth/api/authApi";
 import { useSignupStore } from "@/src/stores/signupStore";
-import { SetupStep, TextField } from "@/src/ui";
+import { Notice, SetupStep, TextField } from "@/src/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Alert } from "react-native";
 
 type FormState = {
   firstName: string;
@@ -55,6 +54,7 @@ export default function AccountBasicInfoScreen() {
     city: "",
   });
   const [errors, setErrors] = useState<FormErrors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Prefill the first name from sign-up if the route didn't carry it
@@ -90,6 +90,7 @@ export default function AccountBasicInfoScreen() {
     if (Object.keys(next).length > 0) return;
 
     setLoading(true);
+    setSaveError(null);
     try {
       const result = await accountApi.saveBasicInfo({
         firstName: form.firstName.trim(),
@@ -110,7 +111,8 @@ export default function AccountBasicInfoScreen() {
       router.push({ pathname: "/(auth)/account-setup/profile-photos", params: { userType } });
     } catch {
       console.error("Saving about-you details failed.");
-      Alert.alert("Not saved", SAVE_ERROR);
+      // Shown inline: Alert.alert does nothing on web.
+      setSaveError(SAVE_ERROR);
     } finally {
       setLoading(false);
     }
@@ -165,6 +167,8 @@ export default function AccountBasicInfoScreen() {
         autoComplete="postal-address-locality"
         error={errors.city}
       />
+
+      {saveError ? <Notice text={saveError} /> : null}
     </SetupStep>
   );
 }

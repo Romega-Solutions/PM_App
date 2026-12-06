@@ -3,9 +3,9 @@
 // payment details, ID documents or private message screenshots.
 import { useRouter } from "expo-router";
 import { CircleHelp, Mail, ShieldAlert } from "lucide-react-native";
-import React from "react";
-import { Alert, Linking, StyleSheet } from "react-native";
-import { AppText, Header, ListRow, Screen, Section, color, space } from "@/src/ui";
+import React, { useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
+import { AppText, Header, ListRow, Notice, Screen, Section, color, space } from "@/src/ui";
 
 const SUPPORT_EMAIL = "support@pinaymate.com";
 const EMAIL_WARNING =
@@ -16,17 +16,21 @@ export default function HelpScreen() {
   // Settings pages open only from Profile, so Back always returns there.
   const back = () => router.navigate("/profile");
 
+  const [openError, setOpenError] = useState<string | null>(null);
+
   const openUrl = async (url: string, fallbackTitle: string) => {
+    setOpenError(null);
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(fallbackTitle, `Email us at ${SUPPORT_EMAIL}.`);
+      // Shown inline: Alert.alert does nothing on web.
+      setOpenError(`${fallbackTitle}. Email us at ${SUPPORT_EMAIL}.`);
     }
   };
 
   const openSupportEmail = (subject: string, body: string) => {
     const params = new URLSearchParams({ subject, body });
-    void openUrl(`mailto:${SUPPORT_EMAIL}?${params.toString()}`, "Email support");
+    void openUrl(`mailto:${SUPPORT_EMAIL}?${params.toString()}`, "Couldn't open your email app");
   };
 
   const iconColor = color.textSecondary;
@@ -62,6 +66,12 @@ export default function HelpScreen() {
         />
       </Section>
 
+      {openError ? (
+        <View style={styles.notice}>
+          <Notice text={openError} onDismiss={() => setOpenError(null)} />
+        </View>
+      ) : null}
+
       <AppText variant="small" tone="muted" style={styles.note}>
         Support by email. PinayMate support is email-first and is not emergency service, live chat, or instant
         moderation. If anyone is in danger, contact local emergency services first. {EMAIL_WARNING}
@@ -71,5 +81,6 @@ export default function HelpScreen() {
 }
 
 const styles = StyleSheet.create({
+  notice: { marginTop: space.lg },
   note: { marginTop: space.lg, marginHorizontal: space.xs },
 });

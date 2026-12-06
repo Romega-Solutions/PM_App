@@ -6,11 +6,11 @@
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { supabase } from "@/src/config/supabase";
 import { useSignupStore } from "@/src/stores/signupStore";
-import { AppText, Button, Chip, SetupStep, TextField, space } from "@/src/ui";
+import { AppText, Button, Chip, Notice, SetupStep, TextField, space } from "@/src/ui";
 import { authValidation } from "../api/authApi";
 import { useSignUp } from "../hooks/useSignUp";
 
@@ -39,6 +39,7 @@ function SignUpScreen() {
   const [form, setForm] = useState<FormState>({ firstName: "", email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const setField = (field: keyof FormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -58,6 +59,7 @@ function SignUpScreen() {
 
   const handleSignUp = async () => {
     if (!validate() || !userType) return;
+    setSubmitError(null);
 
     try {
       // Sign out any existing session first to avoid conflicts
@@ -86,9 +88,9 @@ function SignUpScreen() {
       });
     } catch (err) {
       console.error("Signup failed during account creation.");
-      Alert.alert(
-        "Account not created",
-        err instanceof Error ? err.message : "Check your connection and try again.",
+      // Shown inline: Alert.alert does nothing on web.
+      setSubmitError(
+        err instanceof Error && err.message ? err.message : "Account not created. Check your connection and try again.",
       );
     }
   };
@@ -192,6 +194,8 @@ function SignUpScreen() {
         </AppText>
         .
       </AppText>
+
+      {submitError ? <Notice text={submitError} /> : null}
     </SetupStep>
   );
 }
