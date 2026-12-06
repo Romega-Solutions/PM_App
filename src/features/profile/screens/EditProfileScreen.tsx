@@ -43,7 +43,8 @@ export default function EditProfileScreen() {
     setPhotos(source.photos || []);
   }, [isDemoMode, profile]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/profile"));
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
 
   const addPhoto = async () => {
     setError(null);

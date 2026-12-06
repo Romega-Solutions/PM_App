@@ -8,7 +8,8 @@ import { AppText, Header, ListRow, Screen, Section, color, space } from "@/src/u
 
 export default function AboutScreen() {
   const router = useRouter();
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/profile"));
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
 
   return (
     <Screen scroll header={<Header title="About" onBack={back} />}>

@@ -33,6 +33,9 @@ export default function MainLayout() {
 
   return (
     <Tabs
+      // Back returns to the screen you came from (e.g. Profile after a settings page),
+      // not to the first tab.
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarStyle: [
@@ -82,7 +85,8 @@ export default function MainLayout() {
       <Tabs.Screen name="chat" options={{ ...hidden, title: "Chat" }} />
       <Tabs.Screen name="voice-call" options={{ ...hidden, title: "Voice call" }} />
       <Tabs.Screen name="video-call" options={{ ...hidden, title: "Video call" }} />
-      <Tabs.Screen name="profile-settings" options={{ ...hidden, title: "Settings" }} />
+      {/* Reset the settings stack on leave, so Back from any settings page returns to Profile. */}
+      <Tabs.Screen name="profile-settings" options={{ ...hidden, title: "Settings", popToTopOnBlur: true }} />
     </Tabs>
   );
 }

@@ -37,6 +37,7 @@ export default function ToggleRow({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ checked: value, disabled: inactive, busy }}
+      aria-checked={value} // web: React Native Web reads aria-* for switches
       style={({ pressed }) => [styles.row, !last && styles.divider, pressed && styles.pressed, disabled && styles.dim]}
     >
       {icon ? <View style={styles.icon}>{icon}</View> : null}

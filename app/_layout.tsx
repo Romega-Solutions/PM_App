@@ -1,7 +1,8 @@
 import "@/src/config/consoleGuard";
 import { setupDeepLinking } from "@/src/config/deepLinking";
 import { useAuthPersistence } from "@/src/hooks/useAuthPersistence";
-import { semanticColors, ThemeProvider } from "@/src/theme";
+import { ThemeProvider } from "@/src/theme";
+import { color } from "@/src/ui";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -79,7 +80,7 @@ export default function RootLayout() {
       <View
         style={styles.loading}
       >
-        <ActivityIndicator size="large" color="#8D69F6" />
+        <ActivityIndicator size="large" color={color.accent} />
         <Text
           style={styles.loadingText}
         >
@@ -91,7 +92,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: {
-            backgroundColor: semanticColors.background,
+            backgroundColor: color.bg,
           },
           animation: "slide_from_right",
         }}
@@ -125,7 +126,7 @@ export default function RootLayout() {
           </>
         ) : null}
         <View style={[styles.appFrame, useDesktopFrame && styles.desktopAppFrame]}>
-          <StatusBar style="light" backgroundColor={semanticColors.background} />
+          <StatusBar style="dark" backgroundColor={color.bg} />
           {content}
         </View>
       </GestureHandlerRootView>
@@ -136,7 +137,7 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   stage: {
     flex: 1,
-    backgroundColor: semanticColors.background,
+    backgroundColor: color.bg,
   },
   desktopStage: {
     alignItems: "center",
@@ -163,14 +164,14 @@ const styles = StyleSheet.create({
   appFrame: {
     flex: 1,
     width: "100%",
-    backgroundColor: semanticColors.background,
+    backgroundColor: color.bg,
     overflow: "hidden",
   },
   desktopAppFrame: {
     maxWidth: 520,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: "rgba(255,255,255,0.12)", // web desktop frame on the plum backdrop
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 24 },
     shadowOpacity: 0.35,
@@ -178,12 +179,12 @@ const styles = StyleSheet.create({
   },
   loading: {
     flex: 1,
-    backgroundColor: semanticColors.background,
+    backgroundColor: color.bg,
     justifyContent: "center",
     alignItems: "center",
   },
   loadingText: {
-    color: "rgba(255,255,255,0.62)",
+    color: color.textSecondary,
     marginTop: 16,
     fontFamily: "DMSans-Regular",
   },

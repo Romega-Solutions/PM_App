@@ -258,7 +258,8 @@ export default function PrivacyScreen() {
     );
   };
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/profile"));
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
   const locked = isLoadingSettings || savingSetting !== null || !!settingsLoadError;
   const notice =
     settingsLoadError ??

@@ -163,7 +163,8 @@ export default function NotificationsScreen() {
     isLoadingPreferences || savingPreference !== null || !!loadError;
 
   const iconColor = color.textSecondary;
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/profile"));
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
   const typeLocked = !pushEnabled || isPreferenceLocked;
   const notice = loadError ?? saveError?.message ?? null;
 

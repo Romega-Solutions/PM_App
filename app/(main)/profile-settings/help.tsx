@@ -13,7 +13,8 @@ const EMAIL_WARNING =
 
 export default function HelpScreen() {
   const router = useRouter();
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/profile"));
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
 
   const openUrl = async (url: string, fallbackTitle: string) => {
     try {

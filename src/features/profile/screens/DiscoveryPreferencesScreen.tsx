@@ -49,7 +49,11 @@ export default function DiscoveryPreferencesScreen({ variant = "settings" }: Pro
   const [goal, setGoal] = useState<string | null>(null);
 
   const isFilters = variant === "filters";
-  const back = () => (router.canGoBack() ? router.back() : router.replace(isFilters ? "/" : "/profile"));
+  // Filters returns to Discover; settings pages open only from Profile, so Back returns there.
+  const back = () =>
+    isFilters ? (router.canGoBack() ? router.back() : router.replace("/")) : router.navigate("/profile");
+  // After saving from Discover, replace back to it so the feed reloads with the new filters.
+  const afterSave = () => (isFilters ? router.replace("/") : back());
 
   const fetchPreferences = useCallback(async () => {
     setLoading(true);
@@ -110,7 +114,7 @@ export default function DiscoveryPreferencesScreen({ variant = "settings" }: Pro
         maxDistance: String(maxDistance),
         relationshipGoal: goal,
       });
-      back();
+      afterSave();
       return;
     }
 
@@ -131,7 +135,7 @@ export default function DiscoveryPreferencesScreen({ variant = "settings" }: Pro
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      back();
+      afterSave();
     } catch {
       console.error("Error saving preferences.");
       setSaveError(SAVE_PREFERENCES_ERROR);

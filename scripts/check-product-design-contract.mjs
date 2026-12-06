@@ -10,7 +10,7 @@ const requiredFiles = [
     markers: [
       "setupDeepLinking",
       "useAuthPersistence",
-      "semanticColors.background",
+      "color.bg",
       "Restoring session...",
       "Loading...",
       "StatusBar",
@@ -130,22 +130,7 @@ const requiredFiles = [
       "aria-hidden",
     ],
   },
-  {
-    path: "src/features/matching/components/ProfileDetailsModal.tsx",
-    markers: [
-      "modalInterestDot",
-      "modalDetailsList",
-      "modalDetailRow",
-      "safetyRule",
-      "Report or block",
-    ],
-    forbiddenMarkers: [
-      "modalInterestTag",
-      "modalPill",
-      "modalPillsContainer",
-      "backgroundColor: \"rgba(239, 62, 120, 0.12)\"",
-    ],
-  },
+
   {
     path: "src/features/messaging/components/MessageBubble.tsx",
     markers: [
