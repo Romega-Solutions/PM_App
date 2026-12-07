@@ -5,7 +5,7 @@
 Install test dependencies:
 
 ```bash
-npm install --save-dev jest@^29.7.0 jest-expo@~52.0.5 @testing-library/react-native@^12.9.0 @testing-library/jest-native@^5.4.3 @types/jest@^29.5.14
+npm install --save-dev jest@^29.7.0 jest-expo@~57.0.6 @testing-library/react-native@^13.3.3 @types/jest@^29.5.14
 ```
 
 ## Running Tests
