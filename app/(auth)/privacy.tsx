@@ -1,5 +1,5 @@
 // Privacy Policy (redesign, Dec 2026).
-// DRAFT WORDING (Dec 7, 2026), pending Sir Robbie and Sir Duane: built from the
+// Wording of Dec 7, 2026, approved by Sir Robbie on Dec 7, 2026. Built from the
 // website's Privacy Policy (PM_Web LegalModal) plus what the app stores, that
 // reports from a chat include the conversation, and Philippine Data Privacy Act
 // rights. Kirk's answers (Dec 7): no DPO, so support is the contact; standard

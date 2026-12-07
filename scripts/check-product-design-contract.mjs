@@ -342,7 +342,7 @@ const redesignedScreens = [
     markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
   },
   {
-    // Terms and privacy rebuilt Dec 7 on the light kit; draft wording pending Sir Robbie and Sir Duane.
+    // Terms and privacy rebuilt Dec 7 on the light kit; wording approved by Sir Robbie on Dec 7.
     path: "app/(auth)/terms.tsx",
     markers: ["Not a safety guarantee", "not a marriage or introduction agency", "at least 18 years old", "support@pinaymate.com", "/(auth)/privacy"],
   },

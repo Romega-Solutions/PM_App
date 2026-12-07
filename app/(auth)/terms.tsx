@@ -1,5 +1,5 @@
 // Terms of Service (redesign, Dec 2026).
-// DRAFT WORDING (Dec 7, 2026), pending Sir Robbie and Sir Duane: built from the
+// Wording of Dec 7, 2026, approved by Sir Robbie on Dec 7, 2026. Built from the
 // website's Terms (PM_Web LegalModal) plus 18+, the "not a marriage or
 // introduction agency" line, and in-app account controls. Legal-sensitive:
 // change it only with their approval.

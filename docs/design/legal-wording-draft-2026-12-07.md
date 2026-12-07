@@ -3,7 +3,7 @@
 Date: December 7, 2026
 Branch: `kirk/app-banig-rebrand` (local, not pushed)
 Files: `app/(auth)/terms.tsx`, `app/(auth)/privacy.tsx`
-Status: **draft, in the app on the branch, waiting for Sir Robbie's and Sir Duane's approval**
+Status: **wording approved by Sir Robbie on December 7, 2026**; in the app on the branch, and on the website branch `kirk/legal-pages`
 
 ## Why it changed
 
@@ -55,9 +55,9 @@ Sign-up says "you agree to the Terms and Privacy Policy", but both app pages wer
 | Which providers to name? | Supabase | "Supabase, which stores our database and photos and sends our sign-in emails" |
 | Update the website to match, with a direct link? | Yes | Being done separately in PM_Web |
 
-## Still needs Sir Robbie and Sir Duane
+## Still open (for Sir Duane)
 
-1. Approve the wording as a whole.
+1. ~~Approve the wording as a whole.~~ Approved by Sir Robbie on December 7, 2026.
 2. **Make the retention periods true in practice.** Deletion requests are handled by support today; someone must delete account data within 30 days, delete verification uploads after review, and purge safety records after 3 years. Otherwise the policy promises something we don't do.
 3. **No DPO.** The Philippine Data Privacy Act and National Privacy Commission rules expect a personal information controller to designate a Data Protection Officer. Worth confirming with whoever handles legal.
 4. If the web version of the app is hosted on Vercel, decide whether to name Vercel too.
