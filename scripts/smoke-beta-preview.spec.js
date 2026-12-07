@@ -291,7 +291,7 @@ test.describe("PinayMate beta preview smoke", () => {
     await expect(page.getByText("Choose one to continue.")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Enter at least 2 letters.")).toBeVisible();
     await expect(page.getByText("Enter a valid email.")).toBeVisible();
-    await page.getByRole("button", { name: "Foreign man", exact: true }).click();
+    await page.getByRole("button", { name: "From abroad", exact: true }).click();
     await page.getByRole("textbox", { name: "First name" }).fill("A");
     await page.getByRole("textbox", { name: "Email" }).fill("not-an-email");
     await page.getByRole("textbox", { name: "Password" }).fill("short");

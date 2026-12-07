@@ -15,13 +15,14 @@ type FormState = {
   lastName: string;
   age: string;
   city: string;
+  nationality: string; // members from abroad only
 };
 
 type FormErrors = Partial<Record<keyof FormState, string>>;
 
 const SAVE_ERROR = "Your details didn't save. Check your connection and try again.";
 
-function validateField(field: keyof FormState, value: string): string | undefined {
+function validateField(field: keyof FormState, value: string, userType?: UserType): string | undefined {
   const trimmed = value.trim();
   switch (field) {
     case "firstName":
@@ -36,6 +37,10 @@ function validateField(field: keyof FormState, value: string): string | undefine
     }
     case "city":
       return trimmed.length < 2 ? "Enter the city you live in." : undefined;
+    case "nationality":
+      if (userType !== "foreigner") return undefined;
+      if (trimmed.length < 2) return "Enter your nationality.";
+      return trimmed.length > 60 ? "Keep it to 60 characters." : undefined;
     default:
       return undefined;
   }
@@ -52,6 +57,7 @@ export default function AccountBasicInfoScreen() {
     lastName: "",
     age: "",
     city: "",
+    nationality: "",
   });
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -76,14 +82,14 @@ export default function AccountBasicInfoScreen() {
   };
 
   const handleBlur = (field: keyof FormState) => {
-    const error = validateField(field, form[field]);
+    const error = validateField(field, form[field], userType);
     if (error) setErrors((current) => ({ ...current, [field]: error }));
   };
 
   const handleNext = async () => {
     const next: FormErrors = {};
     (Object.keys(form) as (keyof FormState)[]).forEach((field) => {
-      const error = validateField(field, form[field]);
+      const error = validateField(field, form[field], userType);
       if (error) next[field] = error;
     });
     setErrors(next);
@@ -99,6 +105,7 @@ export default function AccountBasicInfoScreen() {
         userType,
       });
       if (!result?.ok) throw new Error("basic info");
+      if (userType === "foreigner") await accountApi.saveNationality(form.nationality);
 
       await accountApi.saveLocation({
         locationType: "manual",
@@ -167,6 +174,19 @@ export default function AccountBasicInfoScreen() {
         autoComplete="postal-address-locality"
         error={errors.city}
       />
+      {userType === "foreigner" ? (
+        <TextField
+          label="Nationality"
+          placeholder="e.g. American"
+          hint="Shown on your profile next to your city."
+          value={form.nationality}
+          onChangeText={(text) => setField("nationality", text)}
+          onBlur={() => handleBlur("nationality")}
+          autoCapitalize="words"
+          maxLength={60}
+          error={errors.nationality}
+        />
+      ) : null}
 
       {saveError ? <Notice text={saveError} /> : null}
     </SetupStep>

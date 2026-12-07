@@ -68,6 +68,7 @@ function convertDBProfileToDisplay(dbProfile: DBProfile): ProfileCardData {
     age: dbProfile.age,
     userType: dbProfile.user_type,
     location: location || "Location not shown",
+    nationality: dbProfile.nationality?.trim() || undefined,
     distance: "Approximate area",
     image: dbProfile.photos?.[0] ? { uri: dbProfile.photos[0] } : null,
     verified: dbProfile.is_verified,

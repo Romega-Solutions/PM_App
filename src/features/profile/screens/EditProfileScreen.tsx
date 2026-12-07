@@ -29,6 +29,8 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState("");
   const [occupation, setOccupation] = useState("");
   const [education, setEducation] = useState("");
+  const [nationality, setNationality] = useState("");
+  const [fromAbroad, setFromAbroad] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +42,8 @@ export default function EditProfileScreen() {
     setCity(source.location_name || "");
     setOccupation(source.occupation || "");
     setEducation(source.education || "");
+    setNationality(source.nationality || "");
+    setFromAbroad(source.user_type === "foreigner");
     setPhotos(source.photos || []);
   }, [isDemoMode, profile]);
 
@@ -74,6 +78,11 @@ export default function EditProfileScreen() {
       setError("Add your first name.");
       return;
     }
+    const trimmedNationality = nationality.replace(/\s+/g, " ").trim();
+    if (fromAbroad && (trimmedNationality.length < 2 || trimmedNationality.length > 60)) {
+      setError("Add your nationality, for example American.");
+      return;
+    }
 
     const changes = {
       first_name: firstName.trim(),
@@ -81,6 +90,7 @@ export default function EditProfileScreen() {
       occupation: occupation.trim(),
       education: education.trim(),
       location_name: city.trim(),
+      ...(fromAbroad ? { nationality: trimmedNationality } : {}),
     };
 
     if (isDemoMode) {
@@ -163,6 +173,16 @@ export default function EditProfileScreen() {
         <TextField label="First name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
         <TextField label="Last name" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
         <TextField label="City" value={city} onChangeText={setCity} autoCapitalize="words" />
+        {fromAbroad ? (
+          <TextField
+            label="Nationality"
+            placeholder="e.g. American"
+            value={nationality}
+            onChangeText={setNationality}
+            autoCapitalize="words"
+            maxLength={60}
+          />
+        ) : null}
         <TextField label="Work" value={occupation} onChangeText={setOccupation} />
         <TextField label="Education" value={education} onChangeText={setEducation} />
       </View>

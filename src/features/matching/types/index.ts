@@ -10,6 +10,7 @@ export interface Profile {
   photos: string[];
   bio?: string;
   country?: string;
+  nationality?: string | null;
   city?: string;
   latitude?: number;
   longitude?: number;

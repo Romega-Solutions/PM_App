@@ -16,10 +16,11 @@ import { useSignUp } from "../hooks/useSignUp";
 
 type UserType = "filipina" | "foreigner";
 
-// Wording for "who you are" waits on Sir Robbie and Sir Duane (redesign plan, asks).
+// "Filipina" and "From abroad", decided by Sir Robbie on Dec 7, 2026 (ticket #77).
+// Members from abroad give their nationality on the next step.
 const USER_TYPE_OPTIONS: { value: UserType; label: string }[] = [
   { value: "filipina", label: "Filipina" },
-  { value: "foreigner", label: "Foreign man" },
+  { value: "foreigner", label: "From abroad" },
 ];
 
 type FormState = { firstName: string; email: string; password: string };

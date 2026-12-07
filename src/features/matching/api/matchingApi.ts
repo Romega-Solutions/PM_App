@@ -30,6 +30,12 @@ const MATCHING_PROFILE_SELECT = `
   last_active_at
 `;
 
+// Discover also reads nationality once 20261207120000_add_member_nationality.sql
+// is applied. Until then the view has no such column, so the query falls back to
+// the list above instead of failing.
+const DISCOVER_PROFILE_SELECT = MATCHING_PROFILE_SELECT.replace("country,", "country,\n  nationality,");
+const UNDEFINED_COLUMN = "42703";
+
 const DISCOVERY_LOAD_ERROR =
   "Discovery could not load. Check your connection and try again.";
 const MATCHES_LOAD_ERROR =
@@ -287,32 +293,41 @@ export const fetchDiscoverProfiles = async (
     ];
 
     // Build query - fetch MORE profiles for better scoring
-    let query = supabase
-      .from("discoverable_profiles")
-      .select(MATCHING_PROFILE_SELECT)
-      .eq("user_type", targetUserType)
-      .eq("is_verified", true)
-      .eq("is_active", true)
-      .not("id", "in", `(${excludedIds.join(",")})`)
-      .limit(limit * 3); // Fetch 3x to allow for better scoring
+    const buildQuery = (columns: string) => {
+      let query = supabase
+        .from("discoverable_profiles")
+        .select(columns)
+        .eq("user_type", targetUserType)
+        .eq("is_verified", true)
+        .eq("is_active", true)
+        .not("id", "in", `(${excludedIds.join(",")})`)
+        .limit(limit * 3); // Fetch 3x to allow for better scoring
 
-    // Filter by gender preference
-    if (
-      currentUser.looking_for_gender &&
-      currentUser.looking_for_gender !== "both"
-    ) {
-      query = query.eq("gender", currentUser.looking_for_gender);
-    }
+      // Filter by gender preference
+      if (
+        currentUser.looking_for_gender &&
+        currentUser.looking_for_gender !== "both"
+      ) {
+        query = query.eq("gender", currentUser.looking_for_gender);
+      }
 
-    // Filter by age preference (hard filter)
-    if (currentUser.age_preference_min) {
-      query = query.gte("age", currentUser.age_preference_min);
-    }
-    if (currentUser.age_preference_max) {
-      query = query.lte("age", currentUser.age_preference_max);
-    }
+      // Filter by age preference (hard filter)
+      if (currentUser.age_preference_min) {
+        query = query.gte("age", currentUser.age_preference_min);
+      }
+      if (currentUser.age_preference_max) {
+        query = query.lte("age", currentUser.age_preference_max);
+      }
+      return query;
+    };
 
-    const { data: profiles, error } = await query;
+    let result = await buildQuery(DISCOVER_PROFILE_SELECT);
+    if (result.error?.code === UNDEFINED_COLUMN) {
+      result = await buildQuery(MATCHING_PROFILE_SELECT);
+    }
+    const { error } = result;
+    // The column list is built at runtime, so supabase-js can't infer the row type.
+    const profiles = result.data as unknown as Profile[] | null;
 
     if (error) {
       return { data: null, error: DISCOVERY_LOAD_ERROR };

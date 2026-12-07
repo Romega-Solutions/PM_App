@@ -53,7 +53,11 @@ export function ProfileView({ profile, onMore }: ProfileViewProps) {
                 <BadgeCheck size={22} color={color.onInverse} accessibilityLabel="Verified" />
               ) : null}
             </View>
-            <AppText tone="onInverse">{cityOnly(profile.location)}</AppText>
+            <AppText tone="onInverse">
+              {profile.nationality
+                ? `${profile.nationality} · ${cityOnly(profile.location)}`
+                : cityOnly(profile.location)}
+            </AppText>
           </View>
           {onMore ? (
             <IconButton

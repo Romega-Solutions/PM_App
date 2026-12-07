@@ -55,6 +55,8 @@ export interface ProfileCardData {
   age: number;
   userType?: UserType;
   location: string;
+  /** Members from abroad only, e.g. "American" */
+  nationality?: string;
   distance: string;
   image: ImageSourcePropType | null;
   galleryImages?: ImageSourcePropType[];
