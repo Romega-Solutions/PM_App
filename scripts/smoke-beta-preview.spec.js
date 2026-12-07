@@ -11,7 +11,7 @@ const OFFLINE_PREVIEW = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE_URL);
 const PLACEHOLDER_BACKEND = "your-project-ref.supabase.co";
 
 const FILIPINA_CARD =
-  /(?:Maria, 28|Angela, 25|Grace, 30|Samantha, 31|Kyla, 24|Francesca, 27|Leah, 32|Trisha, 28)/;
+  /(?:Maria, 28|Grace, 30|Samantha, 31|Kyla, 24|Francesca, 27|Leah, 32|Trisha, 28)/;
 const FOREIGNER_CARD = /(?:Daniel, 34|James, 39|Michael, 31|Thomas, 42)/;
 const MARRIAGE_FILIPINA_CARD = /(?:Samantha, 31|Leah, 32)/;
 const SAFETY_RPC = /\/rpc\/(submit_user_report|block_user|unmatch_user)/;

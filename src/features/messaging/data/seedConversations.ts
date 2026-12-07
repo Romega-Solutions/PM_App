@@ -56,18 +56,6 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
   },
   {
     profileIndex: 1,
-    text: "Cebu sunsets are still my favorite. Are you more of a sunrise or sunset person?",
-    unread: 2,
-    minutesAgo: 12,
-    active: true,
-    replies: [
-      "Hi, your beach photos made the whole profile feel relaxed.",
-      "Thank you. I like easy conversations, especially when people are respectful.",
-      "That sounds like my pace too. A slow weekend by the water is hard to beat.",
-    ],
-  },
-  {
-    profileIndex: 2,
     text: "A calm dinner and good conversation sounds perfect. What question do you always ask first?",
     unread: 1,
     minutesAgo: 28,
@@ -79,7 +67,7 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
     ],
   },
   {
-    profileIndex: 3,
+    profileIndex: 2,
     text: "I liked your point about ambition and emotional maturity. Both matter.",
     unread: 0,
     minutesAgo: 64,
@@ -91,7 +79,7 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
     ],
   },
   {
-    profileIndex: 4,
+    profileIndex: 3,
     text: "Music and books is a strong combo. What song has been on repeat lately?",
     unread: 5,
     minutesAgo: 96,
@@ -103,7 +91,7 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
     ],
   },
   {
-    profileIndex: 5,
+    profileIndex: 4,
     text: "I just landed from a trip and wanted to reply before I rest.",
     unread: 1,
     minutesAgo: 240,
@@ -115,7 +103,7 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
     ],
   },
   {
-    profileIndex: 6,
+    profileIndex: 5,
     text: "Cooking for people you love is underrated. What dish are you proudest of?",
     unread: 0,
     minutesAgo: 420,
@@ -127,7 +115,7 @@ const FILIPINA_VISIBLE_MESSAGE_FIXTURES: readonly SeedMessageFixture[] = [
     ],
   },
   {
-    profileIndex: 7,
+    profileIndex: 6,
     text: "Your cat-and-code combo made me laugh. What are you building lately?",
     unread: 2,
     minutesAgo: 620,
