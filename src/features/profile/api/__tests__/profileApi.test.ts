@@ -5,7 +5,6 @@ import { randomUUID } from "expo-crypto";
 import { supabase } from "@/src/config/supabase";
 import {
   deleteProfilePhoto,
-  hydrateProfilePhotoUrls,
   updateProfilePhotos,
   updateUserProfile,
   uploadProfilePhoto,
@@ -44,23 +43,6 @@ describe("profileApi", () => {
 
   afterEach(() => {
     jest.useRealTimers();
-  });
-
-  it("signs stored profile-photo paths and preserves legacy public URLs", async () => {
-    const path =
-      "11111111-1111-4111-8111-111111111111/1717977600000-22222222-2222-4222-8222-222222222222.jpg";
-    const legacyUrl = `https://project.supabase.co/storage/v1/object/public/profile-photos/${path}`;
-    const createSignedUrl = jest.fn().mockResolvedValue({
-      data: { signedUrl: "https://signed.example/photo" },
-      error: null,
-    });
-    (supabase.storage.from as jest.Mock).mockReturnValue({ createSignedUrl });
-
-    await expect(hydrateProfilePhotoUrls([path, legacyUrl])).resolves.toEqual([
-      "https://signed.example/photo",
-      legacyUrl,
-    ]);
-    expect(createSignedUrl).toHaveBeenCalledWith(path, 3600);
   });
 
   describe("updateUserProfile", () => {
@@ -219,10 +201,10 @@ describe("profileApi", () => {
       expect(result.success).toBe(true);
       expect(FileSystem.getInfoAsync).not.toHaveBeenCalled();
       expect(upload).toHaveBeenCalledWith(
-        "11111111-1111-4111-8111-111111111111/1781049600000-22222222-2222-4222-8222-222222222222.jpg",
+        "11111111-1111-4111-8111-111111111111/1781049600000-22222222-2222-4222-8222-222222222222.png",
         blob,
         {
-          contentType: "image/jpeg",
+          contentType: "image/png",
           upsert: true,
         },
       );

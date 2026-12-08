@@ -8,8 +8,6 @@
 import { supabase } from "@/src/config/supabase";
 import {
   deleteProfilePhoto,
-  getProfilePhotoStoragePath,
-  hydrateProfilePhotoUrls,
   uploadProfilePhoto,
 } from "../../profile/api/profileApi";
 
@@ -42,9 +40,6 @@ function normalizePhotoList(photos: unknown): string[] {
 }
 
 function getProfilePhotoOwnerPath(photoUrl: string): string | null {
-  const directPath = getProfilePhotoStoragePath(photoUrl);
-  if (directPath) return directPath;
-
   const marker = "/profile-photos/";
   const markerIndex = photoUrl.indexOf(marker);
 
@@ -110,7 +105,7 @@ export async function saveProfilePhoto(uri: string): Promise<{ ok: true; data: {
       throw new Error(PHOTO_SAVE_ERROR);
     }
 
-    return { ok: true, data: { photos: await hydrateProfilePhotoUrls(newPhotos) } };
+    return { ok: true, data: { photos: newPhotos } };
   } catch (error) {
     if (error instanceof Error && error.message === PHOTO_SIGN_IN_ERROR) {
       throw new Error(PHOTO_SIGN_IN_ERROR);
@@ -143,7 +138,7 @@ export async function getProfilePhotos(): Promise<string[]> {
       return [];
     }
 
-    return hydrateProfilePhotoUrls(data.photos || []);
+    return data.photos || [];
   } catch {
     console.error("Error fetching photos.");
     return [];
@@ -170,21 +165,18 @@ export async function removeProfilePhoto(uri: string): Promise<{ ok: true; data:
       isUserScopedProfilePhoto(photo, user.id),
     );
 
-    const requestedPath = getProfilePhotoStoragePath(normalizedUri);
-    const storedPhoto = existingPhotos.find(
-      (photo) => getProfilePhotoStoragePath(photo) === requestedPath,
-    );
-
-    if (!requestedPath || !storedPhoto) {
-      return { ok: true, data: await hydrateProfilePhotoUrls(existingPhotos) };
+    if (!existingPhotos.includes(normalizedUri)) {
+      return { ok: true, data: existingPhotos };
     }
 
-    const deleteResult = await deleteProfilePhoto(storedPhoto);
-    if (!deleteResult.success) {
-      throw new Error(PHOTO_REMOVE_ERROR);
+    if (normalizedUri.includes("/profile-photos/")) {
+      const deleteResult = await deleteProfilePhoto(normalizedUri);
+      if (!deleteResult.success) {
+        throw new Error(PHOTO_REMOVE_ERROR);
+      }
     }
 
-    const newPhotos = existingPhotos.filter((photo) => photo !== storedPhoto);
+    const newPhotos = existingPhotos.filter((photo) => photo !== normalizedUri);
 
     const { error } = await supabase
       .from('profiles')
@@ -198,7 +190,7 @@ export async function removeProfilePhoto(uri: string): Promise<{ ok: true; data:
       throw new Error(PHOTO_REMOVE_ERROR);
     }
 
-    return { ok: true, data: await hydrateProfilePhotoUrls(newPhotos) };
+    return { ok: true, data: newPhotos };
   } catch (error) {
     if (error instanceof Error && error.message === PHOTO_SIGN_IN_ERROR) {
       throw new Error(PHOTO_SIGN_IN_ERROR);

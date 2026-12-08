@@ -1,6 +1,9 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
-import { sanitizePhotoForUpload } from "../privateImageUpload";
+import {
+  sanitizePhotoForUpload,
+  sanitizeVerificationPhotoForUpload,
+} from "../privateImageUpload";
 
 describe("sanitizePhotoForUpload", () => {
   beforeEach(() => {
@@ -43,5 +46,42 @@ describe("sanitizePhotoForUpload", () => {
       "JPEG, PNG, WebP, or HEIC",
     );
     expect(ImageManipulator.manipulateAsync).not.toHaveBeenCalled();
+  });
+
+  it("resizes and compresses an ID photo below the 1 MB OCR limit", async () => {
+    (FileSystem.getInfoAsync as jest.Mock)
+      .mockResolvedValueOnce({ exists: true, size: 5 * 1024 * 1024 })
+      .mockResolvedValueOnce({ exists: true, size: 2 * 1024 * 1024 })
+      .mockResolvedValueOnce({ exists: true, size: 900 * 1024 });
+    (ImageManipulator.manipulateAsync as jest.Mock)
+      .mockResolvedValueOnce({
+        uri: "file:///sanitized-1.jpg",
+        width: 2400,
+        height: 1800,
+      })
+      .mockResolvedValueOnce({
+        uri: "file:///sanitized-2.jpg",
+        width: 2400,
+        height: 1800,
+      })
+      .mockResolvedValueOnce({
+        uri: "file:///ocr-ready.jpg",
+        width: 1600,
+        height: 1200,
+      });
+
+    await expect(
+      sanitizeVerificationPhotoForUpload("file:///passport.heic"),
+    ).resolves.toEqual({
+      uri: "file:///ocr-ready.jpg",
+      extension: "jpg",
+      contentType: "image/jpeg",
+    });
+
+    expect(ImageManipulator.manipulateAsync).toHaveBeenLastCalledWith(
+      "file:///sanitized-2.jpg",
+      [{ resize: { width: 1600 } }],
+      { compress: 0.75, format: "jpeg" },
+    );
   });
 });

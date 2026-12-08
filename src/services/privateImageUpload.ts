@@ -3,6 +3,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 
 export const MAX_PHOTO_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_OCR_IMAGE_BYTES = 1 * 1024 * 1024;
+export const OCR_IMAGE_MAX_DIMENSION = 1600;
 export const PHOTO_UPLOAD_ERROR =
   "Choose a JPEG, PNG, WebP, or HEIC photo smaller than 10 MB.";
 
@@ -43,6 +45,41 @@ export type SanitizedPhoto = {
   contentType: "image/jpeg";
 };
 
+type ManipulatedPhoto = SanitizedPhoto & {
+  width: number;
+  height: number;
+};
+
+function resizeLongestSide(
+  width: number,
+  height: number,
+  maxDimension: number,
+) {
+  if (Math.max(width, height) <= maxDimension) return [];
+  return width >= height
+    ? [{ resize: { width: maxDimension } }]
+    : [{ resize: { height: maxDimension } }];
+}
+
+async function manipulateAsJpeg(
+  uri: string,
+  actions: ImageManipulator.Action[],
+  compress: number,
+): Promise<ManipulatedPhoto> {
+  const result = await ImageManipulator.manipulateAsync(uri, actions, {
+    compress,
+    format: ImageManipulator.SaveFormat.JPEG,
+  });
+
+  return {
+    uri: result.uri,
+    width: result.width,
+    height: result.height,
+    extension: "jpg",
+    contentType: "image/jpeg",
+  };
+}
+
 /** Re-encodes an accepted photo as JPEG, removing EXIF and GPS metadata. */
 export async function sanitizePhotoForUpload(uri: string): Promise<SanitizedPhoto> {
   const normalizedUri = uri.trim();
@@ -59,14 +96,52 @@ export async function sanitizePhotoForUpload(uri: string): Promise<SanitizedPhot
     throw new Error(PHOTO_UPLOAD_ERROR);
   }
 
-  const result = await ImageManipulator.manipulateAsync(normalizedUri, [], {
-    compress: 0.9,
-    format: ImageManipulator.SaveFormat.JPEG,
-  });
+  const result = await manipulateAsJpeg(normalizedUri, [], 0.9);
   const sanitized = await inspectImage(result.uri);
   if (sanitized.size <= 0 || sanitized.size > MAX_PHOTO_UPLOAD_BYTES) {
     throw new Error(PHOTO_UPLOAD_ERROR);
   }
 
   return { uri: result.uri, extension: "jpg", contentType: "image/jpeg" };
+}
+
+/** Produces a metadata-free JPEG small enough for the current OCR endpoint. */
+export async function sanitizeVerificationPhotoForUpload(
+  uri: string,
+): Promise<SanitizedPhoto> {
+  const base = await sanitizePhotoForUpload(uri);
+  let current = await manipulateAsJpeg(base.uri, [], 0.8);
+
+  const passes = [
+    { maxDimension: OCR_IMAGE_MAX_DIMENSION, compress: 0.75 },
+    { maxDimension: 1280, compress: 0.65 },
+    { maxDimension: 1024, compress: 0.55 },
+    { maxDimension: 800, compress: 0.45 },
+  ];
+
+  for (const pass of passes) {
+    const actions = resizeLongestSide(
+      current.width,
+      current.height,
+      pass.maxDimension,
+    );
+    current = await manipulateAsJpeg(current.uri, actions, pass.compress);
+    const output = await inspectImage(current.uri);
+
+    if (
+      output.size > 0 &&
+      output.size <= MAX_OCR_IMAGE_BYTES &&
+      Math.max(current.width, current.height) <= OCR_IMAGE_MAX_DIMENSION
+    ) {
+      return {
+        uri: current.uri,
+        extension: "jpg",
+        contentType: "image/jpeg",
+      };
+    }
+  }
+
+  throw new Error(
+    "We could not prepare this ID photo for reading. Try a clearer, smaller photo.",
+  );
 }

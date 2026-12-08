@@ -49,7 +49,6 @@ import { useAuthStore } from "@/src/stores/authStore";
 import { useChatStore } from "@/src/stores/chatStore";
 import { useMessageStore } from "@/src/stores/messageStore";
 import { useProfileStore } from "@/src/stores/profileStore";
-import { hydrateProfilePhotoUrls } from "../api/profilePhotoMedia";
 import { ProfileHeader } from "../components/ProfileHeader";
 import {
   ProfileMenuList,
@@ -189,10 +188,8 @@ export const ProfileScreen: React.FC = () => {
         }
 
         if (profileFromDB) {
-          const photosArray = await hydrateProfilePhotoUrls(
-            cleanPhotos(profileFromDB.photos),
-          );
-          const data = createProfileData({ ...profileFromDB, photos: photosArray });
+          const photosArray = cleanPhotos(profileFromDB.photos);
+          const data = createProfileData(profileFromDB);
 
           // Update local state
           setProfileData(data);

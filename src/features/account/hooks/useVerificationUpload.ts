@@ -1,4 +1,5 @@
 import { calculateAge, extractTextFromImage } from "@/src/services/ocrService";
+import { sanitizeVerificationPhotoForUpload } from "@/src/services/privateImageUpload";
 import { useIsDemoSession } from "@/src/features/auth/demoMode";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useState } from "react";
@@ -106,18 +107,21 @@ export const useVerificationUpload = () => {
     });
     if (res.canceled) return;
 
-    setDocumentUri(res.assets[0].uri);
     setDocumentStatus("processing");
     setLoading(true);
 
     try {
+      const sanitizedDocument =
+        await sanitizeVerificationPhotoForUpload(res.assets[0].uri);
+      setDocumentUri(sanitizedDocument.uri);
+
       // 1) Extract text via OCR
       let ocrResult: Awaited<ReturnType<typeof extractTextFromImage>>;
       try {
-        ocrResult = await extractTextFromImage(res.assets[0].uri);
+        ocrResult = await extractTextFromImage(sanitizedDocument.uri);
       } catch {
         await accountApi.saveVerification(
-          getOcrFallbackVerificationPayload(selfieUri, res.assets[0].uri),
+          getOcrFallbackVerificationPayload(selfieUri, sanitizedDocument.uri),
         );
         setDocumentStatus("submitted");
         setError(OCR_FALLBACK_REVIEW_MESSAGE);
@@ -145,7 +149,7 @@ export const useVerificationUpload = () => {
       // 5) Save verification result
       const verificationPayload: VerificationData = {
         selfieUri,
-        documentUri: res.assets[0].uri,
+        documentUri: sanitizedDocument.uri,
         extractedFirstName: ocrResult.firstName,
         extractedLastName: ocrResult.lastName,
         extractedAge: extractedAge ?? undefined,
