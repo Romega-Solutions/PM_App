@@ -21,6 +21,7 @@ import { theme } from "@/src/theme";
 import { useResponsive } from "@/src/hooks/useResponsive";
 import { authValidation } from "../api/authApi";
 import { useSignUp } from "../hooks/useSignUp";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 
 type UserType = "filipina" | "foreigner";
 
@@ -269,7 +270,7 @@ function SignUpScreen() {
 
       <AuthHeader
         title={`Create your ${userTypeLabel} profile`}
-        subtitle="Start with email signup, then add the details that help PinayMate understand your profile, intent, and safety preferences."
+        subtitle="Start with email or social signup, then add the details that help PinayMate understand your profile, intent, and safety preferences."
         showLogo={false}
       />
 
@@ -394,13 +395,15 @@ function SignUpScreen() {
           showChevron
         />
 
+        <SocialAuthButtons mode="signup" />
+
         <View style={styles.emailOnlyNotice}>
           <Text style={styles.emailOnlyTitle}>
-            Email signup is the active path
+            Complete the same trusted profile
           </Text>
           <Text style={styles.emailOnlyText}>
-            Social login and phone OTP will appear only when those sign-in
-            options are ready for members.
+            Social sign-up continues through profile type selection and the
+            same 18+ profile details required for email accounts.
           </Text>
         </View>
 
