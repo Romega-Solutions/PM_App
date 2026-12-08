@@ -126,7 +126,7 @@ export default function RootLayout() {
           </>
         ) : null}
         <View style={[styles.appFrame, useDesktopFrame && styles.desktopAppFrame]}>
-          <StatusBar style="dark" backgroundColor={color.bg} />
+          <StatusBar style="dark" />
           {content}
         </View>
       </GestureHandlerRootView>

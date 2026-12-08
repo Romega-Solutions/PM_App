@@ -40,7 +40,7 @@ export default function PhotoFrame({ source, alt, aspectRatio = 4 / 5, children,
 const styles = StyleSheet.create({
   frame: { width: "100%", borderRadius: radius.lg, overflow: "hidden", backgroundColor: color.surfaceHigh },
   // An explicit size, or React Native Web sizes local images to their file size (e.g. 1024x1024)
-  image: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  image: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Children sit on a plum scrim, so use tone="onInverse" for text laid over the photo
   overlay: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: color.scrim },

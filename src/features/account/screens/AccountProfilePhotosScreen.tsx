@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: color.surfaceHigh,
   },
-  photo: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  photo: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
   remove: { position: "absolute", top: 2, right: 2 },
   mainTag: {
     position: "absolute",

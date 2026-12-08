@@ -1,7 +1,9 @@
 import React from "react";
-// @ts-expect-error This repository does not install @types/react-test-renderer.
 import TestRenderer, { act } from "react-test-renderer";
 import LocationScreen from "../LocationScreen";
+
+const TEXT_HOST = "Text" as React.ElementType;
+const TEXT_INPUT_HOST = "TextInput" as React.ElementType;
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -159,7 +161,7 @@ function renderScreen() {
 
 function visibleText(tree: TestRenderer.ReactTestRenderer) {
   return tree.root
-    .findAllByType("Text")
+    .findAllByType(TEXT_HOST)
     .map((element: any) => String(element.props.children ?? ""));
 }
 
@@ -209,7 +211,7 @@ describe("LocationScreen", () => {
   it("saves curated manual city on Continue and keeps userType in navigation", async () => {
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Manila");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Manila");
     });
     await act(async () => {
       tree.root.findByProps({ testID: "curated-Manila, Philippines" }).props.onPress();
@@ -235,7 +237,7 @@ describe("LocationScreen", () => {
   it("saves an unlisted city without coordinates and says it is selected, not saved", async () => {
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Paris");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Paris");
     });
     await act(async () => {
       tree.root.findByProps({ testID: 'location-Use "Paris"' }).props.onPress();
@@ -261,7 +263,7 @@ describe("LocationScreen", () => {
     expect(tree.root.findByProps({ testID: "continue" }).props.disabled).toBe(true);
 
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("P");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("P");
     });
 
     expect(tree.root.findAllByProps({ testID: 'location-Use "P"' })).toHaveLength(0);
@@ -272,7 +274,7 @@ describe("LocationScreen", () => {
     mockSaveLocation.mockRejectedValueOnce(new Error("Please try again."));
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Paris");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Paris");
     });
     await act(async () => {
       tree.root.findByProps({ testID: 'location-Use "Paris"' }).props.onPress();
@@ -292,7 +294,7 @@ describe("LocationScreen", () => {
     mockScreenDemoMode = true;
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Cebu");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Cebu");
     });
     await act(async () => {
       tree.root.findByProps({ testID: "curated-Cebu City, Philippines" }).props.onPress();

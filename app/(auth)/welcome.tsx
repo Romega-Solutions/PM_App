@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceHigh,
     marginBottom: space.md,
   },
-  photo: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  photo: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
   logo: { width: 120, height: 64 },
   legal: { marginTop: space.xl },
   link: { textDecorationLine: "underline" },

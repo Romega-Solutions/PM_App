@@ -5,7 +5,7 @@ import { color } from "@/src/ui";
 export default function AccountSetupLayout() {
   return (
     <>
-      <StatusBar style="dark" backgroundColor={color.bg} />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,
