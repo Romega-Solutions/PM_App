@@ -2,6 +2,7 @@ import { supabase } from "@/src/config/supabase";
 import {
   deleteChatImage,
   deleteMessage,
+  getMessagesAfterConversation,
   hydrateMessageMedia,
   markConversationAsRead,
   markMessagesAsRead,
@@ -421,5 +422,53 @@ describe("messages.api media handling", () => {
       expect(remove).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
+  });
+});
+
+describe("getMessagesAfterConversation", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (supabase.auth.getUser as jest.Mock).mockResolvedValue({
+      data: { user: { id: CURRENT_USER_ID } },
+      error: null,
+    });
+  });
+
+  it("returns an empty catch-up without error", async () => {
+    const limit = jest.fn().mockResolvedValue({ data: [], error: null });
+    const order = jest.fn(() => ({ limit }));
+    const gt = jest.fn(() => ({ order }));
+    const eq = jest.fn(() => ({ gt }));
+    const select = jest.fn(() => ({ eq }));
+    (supabase.from as jest.Mock).mockReturnValue({ select });
+
+    const result = await getMessagesAfterConversation(
+      CONVERSATION_ID,
+      "2026-12-01T00:00:00.000Z",
+    );
+
+    expect(gt).toHaveBeenCalledWith("created_at", "2026-12-01T00:00:00.000Z");
+    expect(result).toEqual({ data: [], error: null });
+  });
+
+  it("includes messages sent by the signed-in user on another device", async () => {
+    const ownMessage = baseMessage({
+      id: SECOND_MESSAGE_ID,
+      sender_id: CURRENT_USER_ID,
+      created_at: "2026-12-01T00:01:00.000Z",
+    });
+    const limit = jest.fn().mockResolvedValue({ data: [ownMessage], error: null });
+    const order = jest.fn(() => ({ limit }));
+    const gt = jest.fn(() => ({ order }));
+    const eq = jest.fn(() => ({ gt }));
+    const select = jest.fn(() => ({ eq }));
+    (supabase.from as jest.Mock).mockReturnValue({ select });
+
+    const result = await getMessagesAfterConversation(
+      CONVERSATION_ID,
+      "2026-12-01T00:00:00.000Z",
+    );
+
+    expect(result.data).toEqual([ownMessage]);
   });
 });

@@ -186,6 +186,7 @@ export default function ChatScreen() {
     sendImage: sendImageToDb,
     markAsRead,
     refresh,
+    catchUp,
     addMessage,
   } = useMessages({
     conversationId: activeConversationId,
@@ -232,18 +233,25 @@ export default function ChatScreen() {
   } = useMessageUpload();
   const uploadProgressValue = Math.max(uploadProgress, uploading ? 5 : 0);
 
-  // Setup realtime subscriptions
-  const { sendTyping } = useChatRealtime({
-    conversationId: isDemoChat ? undefined : activeConversationId,
-    userId: messagingUserId,
-    recipientId: recipientId || "",
-    onNewMessage: (message) => {
+  const handleRealtimeMessage = useCallback(
+    (message: MessageType) => {
       addMessage(message);
       flatListRef.current?.scrollToEnd({ animated: true });
     },
-    onTyping: (typing) => {
-      setIsTyping(typing);
-    },
+    [addMessage],
+  );
+  const handleRealtimeTyping = useCallback((typing: boolean) => {
+    setIsTyping(typing);
+  }, []);
+
+  // Setup realtime subscriptions
+  const { sendTyping, isReconnecting } = useChatRealtime({
+    conversationId: isDemoChat ? undefined : activeConversationId,
+    userId: messagingUserId,
+    recipientId: recipientId || "",
+    onNewMessage: handleRealtimeMessage,
+    onCatchUp: catchUp,
+    onTyping: handleRealtimeTyping,
   });
 
   useEffect(() => {
@@ -953,6 +961,17 @@ export default function ChatScreen() {
         </View>
       </View>
 
+      {!isDemoChat && isReconnecting && (
+        <View
+          style={styles.reconnectingBanner}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel="Reconnecting chat"
+        >
+          <RefreshCw size={15} color={WHITE} strokeWidth={2.3} />
+          <Text style={styles.reconnectingText}>Reconnecting…</Text>
+        </View>
+      )}
+
       {isSafetyActionPending && (
         <View
           style={styles.safetyBusyBanner}
@@ -1553,6 +1572,22 @@ const useStyles = makeStyles((theme) => {
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
+  },
+  reconnectingBanner: {
+    minHeight: 34,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "rgba(141, 105, 246, 0.28)",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(141, 105, 246, 0.42)",
+  },
+  reconnectingText: {
+    color: WHITE,
+    fontSize: 13,
+    fontFamily: "DMSans-SemiBold",
   },
   safetyBusyText: {
     color: WHITE,
