@@ -345,6 +345,43 @@ export async function getMessagesByConversationId(
   }
 }
 
+export async function getMessagesAfterConversation(
+  conversationId: string,
+  newestCreatedAt?: string,
+): Promise<{ data: Message[] | null; error: Error | null }> {
+  try {
+    await getAuthenticatedUserId();
+    assertUuid(conversationId, "conversation ID");
+
+    let query = supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", conversationId);
+
+    if (newestCreatedAt) {
+      query = query.gt("created_at", newestCreatedAt);
+      const { data, error } = await query
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (error) throw error;
+      return { data: await hydrateMessagesMedia(data as Message[]), error: null };
+    }
+
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    return {
+      data: await hydrateMessagesMedia([...(data as Message[])].reverse()),
+      error: null,
+    };
+  } catch {
+    console.error("Error catching up conversation messages.");
+    return { data: null, error: new Error(MESSAGE_LOAD_ERROR) };
+  }
+}
+
 /**
  * Mark messages as read
  * Updates status to 'read' for specified message IDs
