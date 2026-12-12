@@ -1,59 +1,52 @@
 /**
- * ProfileScreen Component
- *
- * Main user profile screen displaying avatar, info, and settings menu.
- * Integrates with Zustand profileStore for global state management.
- *
- * SOLID Principles:
- * - Single Responsibility: Manages profile screen UI and user interactions
- * - Open/Closed: Extensible via props, uses composable components
- * - Liskov Substitution: Can be used in any screen context
- * - Interface Segregation: Uses focused hooks and stores
- * - Dependency Inversion: Depends on abstractions (stores, APIs)
- *
- * Data Flow:
- * 1. Load profile from Supabase on mount
- * 2. Store in Zustand profileStore
- * 3. Display using ProfileHeader and ProfileMenuList components
- * 4. Handle logout and navigation
- *
- * @module features/profile/screens
+ * Profile tab (redesign, Dec 2026).
+ * Your photo, name, age, city and verified state; one Get verified card until
+ * you're verified; Edit and Preview; settings as one list; Log out.
+ * Loading, logout and the demo preview switch are unchanged.
  */
 
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter, type Href } from "expo-router";
-import { Settings } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StatusBar,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { makeStyles } from "../../../theme/makeStyles";
-import { useAppTheme } from "../../../theme/ThemeContext";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+  BadgeCheck,
+  Bell,
+  CircleHelp,
+  Info,
+  LogOut,
+  Pencil,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from "lucide-react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from "react-native";
 
 import { supabase } from "@/src/config/supabase";
 import { accountApi } from "@/src/features/account/api/accountApi";
 import { UserType } from "@/src/features/auth/api/authApi";
-import {
-  BETA_DEMO_COPY,
-  type DemoPreviewUserType,
-} from "@/src/features/auth/demoMode";
+import { type DemoPreviewUserType } from "@/src/features/auth/demoMode";
+import { ProfileView } from "@/src/features/matching/components/ProfileView";
 import { useDemoMatchingStore } from "@/src/stores/demoMatchingStore";
 import { useAuthStore } from "@/src/stores/authStore";
 import { useChatStore } from "@/src/stores/chatStore";
 import { useMessageStore } from "@/src/stores/messageStore";
 import { useProfileStore } from "@/src/stores/profileStore";
-import { ProfileHeader } from "../components/ProfileHeader";
 import {
-  ProfileMenuList,
-  getDefaultMenuItems,
-} from "../components/ProfileMenuList";
+  AppText,
+  Avatar,
+  Button,
+  Chip,
+  EmptyState,
+  GET_VERIFIED_BODY,
+  GET_VERIFIED_TITLE,
+  Header,
+  IconButton,
+  ListRow,
+  Screen,
+  Section,
+  color,
+  radius,
+  space,
+} from "@/src/ui";
 import {
   clearDemoProfileOverrides,
   getDemoProfileScreenData,
@@ -128,12 +121,10 @@ export function createProfileData(profileFromDB: ProfileRow): ProfileData {
  * Integrates with Zustand for global state.
  */
 export const ProfileScreen: React.FC = () => {
-  const styles = useStyles();
-  const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const isDemoMode = useAuthStore((state) => state.isDemoMode);
   const demoUserType = useAuthStore((state) => state.demoUserType);
   const startDemoSession = useAuthStore((state) => state.startDemoSession);
@@ -216,11 +207,6 @@ export const ProfileScreen: React.FC = () => {
     fetchProfileData();
   }, [demoUserType, isDemoMode, router, setProfile]);
 
-  // Handle menu item press
-  const handleMenuItemPress = (route: Href) => {
-    router.push(route);
-  };
-
   // Handle logout
   const handleLogout = async () => {
     try {
@@ -261,405 +247,189 @@ export const ProfileScreen: React.FC = () => {
     setProfileData(getDemoProfileScreenData(nextUserType));
   };
 
-  // Loading state
+  const iconColor = color.textSecondary;
+  const go = (route: Parameters<typeof router.push>[0]) => router.push(route);
+
   if (loading) {
     return (
-      <View style={[styles.root, styles.centerContent]}>
-        <StatusBar
-          barStyle="light-content"
-          backgroundColor={theme.semanticColors.background}
-          translucent={false}
-        />
-        {Platform.OS !== "web" && (
-          <View style={{ height: insets.top, backgroundColor: theme.semanticColors.background }} />
-        )}
-        <LinearGradient
-          colors={[
-            theme.semanticColors.background,
-            theme.colors.dalisay[900],
-            theme.colors.dalisay[900],
-            theme.semanticColors.background,
-          ]}
-          locations={[0, 0.3, 0.7, 1]}
-          style={styles.absoluteFill}
-        />
-        <ActivityIndicator
-          size="large"
-          color={theme.semanticColors.primary}
-          accessibilityLabel="Loading profile"
-        />
-        <Text style={styles.loadingText}>Loading your profile...</Text>
-      </View>
+      <Screen header={<Header title="Profile" large />}>
+        <View style={styles.centre}>
+          <ActivityIndicator size="large" color={color.accent} accessibilityLabel="Loading your profile" />
+        </View>
+      </Screen>
     );
   }
 
-  // No profile data
   if (!profileData) {
     return (
-      <View style={[styles.root, styles.centerContent]}>
-        <StatusBar
-          barStyle="light-content"
-          backgroundColor={theme.semanticColors.background}
-          translucent={false}
+      <Screen header={<Header title="Profile" large />}>
+        <EmptyState
+          title="Profile didn't load"
+          body="Sign in again to see your profile."
+          actionLabel="Go to sign in"
+          onAction={() => router.replace("/(auth)/welcome")}
         />
-        {Platform.OS !== "web" && (
-          <View style={{ height: insets.top, backgroundColor: theme.semanticColors.background }} />
-        )}
-        <LinearGradient
-          colors={[
-            theme.semanticColors.background,
-            theme.colors.dalisay[900],
-            theme.colors.dalisay[900],
-            theme.semanticColors.background,
-          ]}
-          locations={[0, 0.3, 0.7, 1]}
-          style={styles.absoluteFill}
-        />
-        <View
-          style={styles.emptyProfilePanel}
-          accessible
-          accessibilityLabel="Could not load profile. Sign in again to restore your profile and settings."
-        >
-          <Text style={styles.emptyTitle}>Profile needs a refresh</Text>
-          <Text style={styles.emptyText}>
-            We could not load your profile. Sign in again to restore your
-            profile, privacy settings, and discovery controls.
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={styles.retryBtn}
-          onPress={() => router.replace("/(auth)/welcome")}
-          activeOpacity={0.78}
-          accessibilityRole="button"
-          accessibilityLabel="Go to sign in"
-          accessibilityHint="Returns to the welcome screen so you can sign in again"
-        >
-          <Text style={styles.retryText}>Go to Sign In</Text>
-        </TouchableOpacity>
-      </View>
+      </Screen>
     );
   }
 
-  // Menu items
-  const menuItems = getDefaultMenuItems(theme);
+  const name = profileData.firstName || "You";
+  const details = [profileData.age ? String(profileData.age) : null, profileData.location?.split(",")[0]]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <View style={styles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={theme.semanticColors.background}
-        translucent={false}
-      />
-      {Platform.OS !== "web" && (
-        <View style={{ height: insets.top, backgroundColor: theme.semanticColors.background }} />
-      )}
-
-      {/* Brand gradient background */}
-      <LinearGradient
-        colors={[
-          theme.semanticColors.background,
-          theme.colors.dalisay[900],
-          theme.colors.dalisay[900],
-          theme.semanticColors.background,
-        ]}
-        locations={[0, 0.3, 0.7, 1]}
-        style={styles.absoluteFill}
-      />
-
-      <ScrollView
-        style={{ flex: 1 }}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Profile</Text>
-          <TouchableOpacity
-            onPress={() => router.push("/(main)/profile-settings/preferences")}
-            style={styles.settingsBtn}
-            activeOpacity={0.78}
-            accessibilityRole="button"
-            accessibilityLabel="Open profile preferences"
-            accessibilityHint="Opens match preference settings"
-          >
-            <Settings size={28} color={theme.semanticColors.secondary} />
-          </TouchableOpacity>
+    <Screen header={<Header title="Profile" large preview={isDemoMode} />} padded={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.identity}>
+          <Avatar name={name} uri={profileData.photoUri} size={112} ring={profileData.isVerified} />
+          <View style={styles.nameRow}>
+            <AppText variant="name" accessibilityRole="header">
+              {name}
+            </AppText>
+            {profileData.isVerified ? (
+              <BadgeCheck size={22} color={color.verified} accessibilityLabel="Verified" />
+            ) : null}
+          </View>
+          {details ? <AppText tone="secondary">{details}</AppText> : null}
+          <View style={styles.identityActions}>
+            <Button
+              label="Edit profile"
+              variant="secondary"
+              icon={<Pencil size={18} color={color.text} />}
+              onPress={() => go("/(main)/profile-settings/edit")}
+            />
+            <Button label="Preview" variant="secondary" onPress={() => setPreviewOpen(true)} />
+          </View>
         </View>
 
-        {/* Profile Header Component */}
-        <ProfileHeader
-          firstName={profileData.firstName}
-          lastName={profileData.lastName}
-          age={profileData.age}
-          userType={profileData.userType}
-          location={profileData.location}
-          photoUri={profileData.photoUri}
-          isVerified={profileData.isVerified}
-        />
-
-        <View
-          style={styles.profileStatusStrip}
-          accessible
-          accessibilityLabel="Profile notice. Your profile information loads from your account. Discovery and connection features depend on your privacy settings, review status, and available app access."
-        >
-          <Text style={styles.profileStatusTitle}>Profile access</Text>
-          <Text style={styles.profileStatusText}>
-            Your profile information loads from your account. Discovery and
-            connection features depend on privacy settings, review status, and
-            available app access.
-          </Text>
-        </View>
-
-        {isDemoMode ? (
-          <View style={styles.demoStatusStrip}>
-            <View style={styles.demoStatusHeader}>
-              <View style={styles.demoStatusCopy}>
-                <Text style={styles.demoStatusTitle}>
-                  {BETA_DEMO_COPY.title}
-                </Text>
-                <Text style={styles.demoStatusText}>
-                  {BETA_DEMO_COPY.message}
-                </Text>
-              </View>
-              <View style={styles.demoStatusBadge}>
-                <Text style={styles.demoStatusBadgeText}>
-                  {demoUserType === "filipina" ? "Pinay" : "Foreigner"}
-                </Text>
-              </View>
+        {!profileData.isVerified ? (
+          <View style={styles.verifyCard}>
+            <View style={styles.verifyCopy}>
+              <AppText variant="heading">{GET_VERIFIED_TITLE}</AppText>
+              <AppText tone="secondary">{GET_VERIFIED_BODY}</AppText>
             </View>
-            <View style={styles.demoSwitchGroup}>
-              <TouchableOpacity
-                style={[
-                  styles.demoSwitchButton,
-                  demoUserType === "foreigner" && styles.demoSwitchButtonActive,
-                ]}
-                onPress={() => handleSwitchDemoPreview("foreigner")}
-                activeOpacity={0.84}
-                accessibilityRole="button"
-                accessibilityLabel="Switch to foreigner preview"
-                accessibilityState={{ selected: demoUserType === "foreigner" }}
-              >
-                <Text
-                  style={[
-                    styles.demoSwitchButtonText,
-                    demoUserType === "foreigner" &&
-                      styles.demoSwitchButtonTextActive,
-                  ]}
-                >
-                  Foreigner
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.demoSwitchButton,
-                  demoUserType === "filipina" && styles.demoSwitchButtonActive,
-                ]}
-                onPress={() => handleSwitchDemoPreview("filipina")}
-                activeOpacity={0.84}
-                accessibilityRole="button"
-                accessibilityLabel="Switch to Pinay preview"
-                accessibilityState={{ selected: demoUserType === "filipina" }}
-              >
-                <Text
-                  style={[
-                    styles.demoSwitchButtonText,
-                    demoUserType === "filipina" &&
-                      styles.demoSwitchButtonTextActive,
-                  ]}
-                >
-                  Pinay
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <Button
+              label={GET_VERIFIED_TITLE}
+              icon={<ShieldCheck size={18} color={color.onAccent} />}
+              onPress={() =>
+                go({
+                  pathname: "/(auth)/account-setup/verification-upload",
+                  params: { from: "profile", ...(profileData.userType ? { userType: profileData.userType } : {}) },
+                })
+              }
+              fullWidth
+            />
           </View>
         ) : null}
 
-        {/* Menu List Component */}
-        <ProfileMenuList
-          items={menuItems}
-          onItemPress={handleMenuItemPress}
-          onLogout={handleLogout}
-        />
+        {isDemoMode ? (
+          <Section title="Preview as" grouped={false}>
+            <View style={styles.demoSwitch}>
+              <Chip
+                label="Member abroad"
+                selected={demoUserType === "foreigner"}
+                onPress={() => handleSwitchDemoPreview("foreigner")}
+              />
+              <Chip
+                label="Filipina member"
+                selected={demoUserType === "filipina"}
+                onPress={() => handleSwitchDemoPreview("filipina")}
+              />
+            </View>
+          </Section>
+        ) : null}
 
-        <View style={{ height: Math.max(insets.bottom, 20) }} />
+        <Section title="Settings">
+          <ListRow
+            label="Discovery preferences"
+            icon={<SlidersHorizontal size={20} color={iconColor} />}
+            onPress={() => go("/(main)/profile-settings/preferences")}
+          />
+          <ListRow
+            label="Notifications"
+            icon={<Bell size={20} color={iconColor} />}
+            onPress={() => go("/(main)/profile-settings/notifications")}
+          />
+          <ListRow
+            label="Privacy and safety"
+            icon={<ShieldCheck size={20} color={iconColor} />}
+            onPress={() => go("/(main)/profile-settings/privacy")}
+          />
+          <ListRow
+            label="Help"
+            icon={<CircleHelp size={20} color={iconColor} />}
+            onPress={() => go("/(main)/profile-settings/help")}
+          />
+          <ListRow
+            label="About"
+            icon={<Info size={20} color={iconColor} />}
+            onPress={() => go("/(main)/profile-settings/about")}
+            last
+          />
+        </Section>
+
+        <Section>
+          <ListRow
+            label="Log out"
+            icon={<LogOut size={20} color={color.danger} />}
+            onPress={handleLogout}
+            destructive
+            chevron={false}
+            last
+          />
+        </Section>
       </ScrollView>
-    </View>
+
+      <Modal visible={previewOpen} animationType="slide" onRequestClose={() => setPreviewOpen(false)}>
+        <Screen
+          edges={["top", "bottom"]}
+          header={
+            <Header
+              title="How others see you"
+              right={
+                <IconButton
+                  label="Close preview"
+                  icon={<X size={24} color={color.text} />}
+                  onPress={() => setPreviewOpen(false)}
+                />
+              }
+            />
+          }
+          scroll
+        >
+          <ProfileView
+            profile={{
+              id: "me",
+              name,
+              age: profileData.age ?? 0,
+              location: profileData.location ?? "",
+              distance: "",
+              image: profileData.photoUri ? { uri: profileData.photoUri } : null,
+              verified: profileData.isVerified,
+              interests: [],
+              bio: "",
+            }}
+          />
+        </Screen>
+      </Modal>
+    </Screen>
   );
 };
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    flex: 1,
-    backgroundColor: theme.semanticColors.background,
+const styles = StyleSheet.create({
+  centre: { flex: 1, alignItems: "center", justifyContent: "center" },
+  content: { paddingHorizontal: space.xl, paddingBottom: space.huge },
+  identity: { alignItems: "center", gap: space.sm, paddingTop: space.md },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.sm },
+  identityActions: { flexDirection: "row", gap: space.sm, marginTop: space.md },
+  verifyCard: {
+    marginTop: space.xxl,
+    padding: space.xl,
+    gap: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: color.surfaceHigh,
   },
-  centerContent: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  absoluteFill: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
-  title: {
-    fontSize: 32,
-    fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.text,
-    letterSpacing: 0.5,
-  },
-  settingsBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  profileStatusStrip: {
-    marginHorizontal: 24,
-    marginTop: 16,
-    marginBottom: 8,
-    paddingLeft: 16,
-    paddingVertical: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: theme.semanticColors.secondary,
-    backgroundColor: "rgba(141, 105, 246, 0.08)",
-  },
-  profileStatusTitle: {
-    fontSize: 15,
-    fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.text,
-    marginBottom: 6,
-  },
-  profileStatusText: {
-    fontSize: 13,
-    fontFamily: "DMSans-Regular",
-    color: "rgba(255, 255, 255, 0.72)",
-    lineHeight: 20,
-  },
-  demoStatusStrip: {
-    marginHorizontal: 24,
-    marginBottom: 8,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "rgba(239, 62, 120, 0.3)",
-    borderRadius: 18,
-    backgroundColor: "rgba(239, 62, 120, 0.1)",
-  },
-  demoStatusHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  demoStatusCopy: {
-    flex: 1,
-  },
-  demoStatusTitle: {
-    fontSize: 15,
-    fontFamily: "DMSans-Bold",
-    color: theme.semanticColors.text,
-    marginBottom: 6,
-  },
-  demoStatusText: {
-    fontSize: 13,
-    fontFamily: "DMSans-Regular",
-    color: "rgba(255, 255, 255, 0.72)",
-    lineHeight: 20,
-  },
-  demoStatusBadge: {
-    minHeight: 30,
-    borderRadius: 15,
-    paddingHorizontal: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-  },
-  demoStatusBadgeText: {
-    fontSize: 12,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-  demoSwitchGroup: {
-    marginTop: 12,
-    padding: 4,
-    borderRadius: 16,
-    backgroundColor: "rgba(15, 8, 20, 0.62)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    flexDirection: "row",
-    gap: 4,
-  },
-  demoSwitchButton: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  demoSwitchButtonActive: {
-    backgroundColor: theme.semanticColors.primary,
-  },
-  demoSwitchButtonText: {
-    fontSize: 13,
-    fontFamily: "DMSans-Bold",
-    color: "rgba(255, 255, 255, 0.72)",
-  },
-  demoSwitchButtonTextActive: {
-    color: theme.colors.neutral.white,
-  },
-  loadingText: {
-    fontSize: 16,
-    fontFamily: "DMSans-Medium",
-    color: "rgba(255, 255, 255, 0.75)",
-    marginTop: 16,
-  },
-  emptyProfilePanel: {
-    width: "100%",
-    maxWidth: 320,
-    paddingLeft: 18,
-    paddingVertical: 14,
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderLeftWidth: 3,
-    borderLeftColor: theme.semanticColors.secondary,
-    marginBottom: 20,
-  },
-  emptyTitle: {
-    fontSize: 19,
-    fontFamily: "DMSans-Bold",
-    color: "rgba(255, 255, 255, 0.85)",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    fontFamily: "DMSans-Regular",
-    color: "rgba(255, 255, 255, 0.72)",
-    lineHeight: 21,
-    textAlign: "center",
-  },
-  retryBtn: {
-    backgroundColor: theme.semanticColors.secondary,
-    minHeight: 44,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryText: {
-    fontSize: 16,
-    fontFamily: "DMSans-Bold",
-    color: theme.colors.neutral.white,
-  },
-}));
+  verifyCopy: { gap: space.xs },
+  demoSwitch: { flexDirection: "row", gap: space.sm },
+});

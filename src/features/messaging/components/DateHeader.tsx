@@ -1,7 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-
-const TEXT_MUTED = "rgba(255,255,255,0.5)";
+import { color, font, space } from "@/src/ui";
 
 interface DateHeaderProps {
   date: string;
@@ -38,16 +37,12 @@ export const DateHeader: React.FC<DateHeaderProps> = ({ date }) => (
 const styles = StyleSheet.create({
   container: {
     alignItems: "center",
-    marginVertical: 12,
+    marginVertical: space.md,
   },
   text: {
-    fontSize: 11,
-    fontFamily: "DMSans-Medium",
-    color: TEXT_MUTED,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    overflow: "hidden",
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: font.bodyMedium,
+    color: color.textMuted,
   },
 });

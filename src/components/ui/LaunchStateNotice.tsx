@@ -98,7 +98,7 @@ const useStyles = makeStyles((theme) => ({
     lineHeight: 20,
   },
   noticeMeta: {
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     fontSize: 12,
     fontWeight: "700",
     marginTop: 10,

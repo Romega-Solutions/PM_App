@@ -1,25 +1,17 @@
-import VerifyEmailActions from "@/src/components/auth/VerifyEmailActions";
-import VerifyEmailHeader from "@/src/components/auth/VerifyEmailHeader";
 import { supabase } from "@/src/config/supabase";
 import { UserMetadata } from "@supabase/supabase-js";
 import { authApi } from "@/src/features/auth/api/authApi";
 import { isBetaDemoModeEnabled } from "@/src/features/auth/demoMode";
 import { useSignupStore } from "@/src/stores/signupStore";
 import { useAuthStore } from "@/src/stores/authStore";
-import { useFonts } from "expo-font";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Platform,
-  StatusBar,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
+import { MailCheck } from "lucide-react-native";
+import { AppText, Button, Notice, Screen, color, radius, space } from "@/src/ui";
+
+// Between sign-up steps 1 and 2 (redesign, Dec 2026). Email verification is a
+// system step, so it has no step number. Polling and resend logic are unchanged.
 
 export default function VerifyEmailScreen() {
   const router = useRouter();
@@ -38,15 +30,13 @@ export default function VerifyEmailScreen() {
 
   const didNavigate = useRef(false);
   const [isCheckingManually, setIsCheckingManually] = useState(false);
+  // Messages are shown inline: Alert.alert does nothing on web.
+  const [status, setStatus] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
     null,
   );
 
-  const [fontsLoaded] = useFonts({
-    HelloParis: require("@/assets/fonts/hello-paris-sans/HelloParisSans-Bold.ttf"),
-    Lora: require("@/assets/fonts/lora/Lora-SemiBold.ttf"),
-    DMSans: require("@/assets/fonts/dm-sans/DMSans-Regular.ttf"),
-  });
 
   // 📦 Load from Zustand if params missing
   useEffect(() => {
@@ -58,12 +48,7 @@ export default function VerifyEmailScreen() {
         setFirstName(storedData.firstName);
         setUserType(storedData.userType);
       } else {
-        Alert.alert("Session Expired", "Please sign up again.", [
-          {
-            text: "OK",
-            onPress: () => router.replace("/(auth)/user-type-selection"),
-          },
-        ]);
+        setSessionExpired(true);
       }
     }
   }, [email, firstName, getSignupData, router, userType]);
@@ -126,6 +111,7 @@ export default function VerifyEmailScreen() {
 
   const handleManualCheck = async () => {
     try {
+      setStatus(null);
       setIsCheckingManually(true);
 
       const {
@@ -147,30 +133,12 @@ export default function VerifyEmailScreen() {
         return;
       }
 
-      Alert.alert(
-        "Verification still pending",
-        "For security, continue from the newest PinayMate verification email on this device. If you already verified in another browser, go back to sign in with the same email.",
-        [
-          {
-            text: "Open Email",
-            onPress: openEmailApp,
-          },
-          {
-            text: "Back to Sign In",
-            onPress: handleBackToSignIn,
-          },
-          {
-            text: "OK",
-            style: "cancel",
-          },
-        ],
+      setStatus(
+        "Not verified yet. Tap the newest link in your email. Verified in another browser? Sign in instead.",
       );
     } catch {
       console.error("Manual email verification check failed.");
-      Alert.alert(
-        "Could not check verification",
-        "Please try again, open your email app, or return to sign in if you already verified.",
-      );
+      setStatus("Couldn't check. Check your connection and try again.");
     } finally {
       setIsCheckingManually(false);
     }
@@ -196,20 +164,18 @@ export default function VerifyEmailScreen() {
 
   const handleResend = async () => {
     if (!email) {
-      Alert.alert("Error", "No email address found");
+      setStatus("No email address found. Sign up again.");
       return;
     }
 
+    setStatus(null);
     try {
       await authApi.resendVerificationEmail(email);
 
-      Alert.alert(
-        "Success",
-        "New verification email sent! Check your inbox. Link expires in 1 hour.",
-      );
+      setStatus("Email sent. We sent a new link. It works for 1 hour.");
     } catch {
       console.error("Verification email resend failed.");
-      Alert.alert("Error", "Something went wrong. Please try again.");
+      setStatus("The link wasn't sent. Please try again.");
     }
   };
 
@@ -222,215 +188,62 @@ export default function VerifyEmailScreen() {
     router.replace("/(main)");
   };
 
-  if (!fontsLoaded) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: "#340839",
-        }}
-      >
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
-    );
-  }
-
   return (
-    <View style={{ flex: 1 }}>
-      <StatusBar
-        barStyle="light-content"
-        translucent
-        backgroundColor="transparent"
-      />
-
-      <LinearGradient
-        colors={["#340839", "#8D69F6", "#EF3E78", "#340839"]}
-        locations={[0, 0.4, 0.7, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingHorizontal: 32,
-          paddingTop: Platform.select({ ios: 72, android: 56 }),
-        }}
-      >
-        <VerifyEmailHeader email={email ?? null} />
-
-        <VerifyEmailActions
-          countdown={0}
-          onOpenEmailApp={openEmailApp}
-          onResend={handleResend}
-          onBackToSignIn={handleBackToSignIn}
-        />
-
-        <View style={{ marginTop: 32, width: "100%", maxWidth: 400 }}>
-          <View
-            style={{
-              padding: 20,
-              backgroundColor: "rgba(255, 255, 255, 0.1)",
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.2)",
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                color: "rgba(255,255,255,0.95)",
-                textAlign: "center",
-                fontSize: 16,
-                fontFamily: "DMSans",
-                lineHeight: 24,
-                fontWeight: "600",
-                marginBottom: 8,
-              }}
-            >
-              Check your email inbox
-            </Text>
-            <Text
-              style={{
-                color: "rgba(255,255,255,0.75)",
-                textAlign: "center",
-                fontSize: 14,
-                fontFamily: "DMSans",
-                paddingHorizontal: 16,
-                lineHeight: 22,
-              }}
-            >
-              Open the latest verification link from this device. PinayMate will
-              return here automatically when the link is accepted.
-            </Text>
-            <Text
-              style={{
-                color: "rgba(255,255,255,0.62)",
-                textAlign: "center",
-                fontSize: 13,
-                fontFamily: "DMSans",
-                paddingHorizontal: 12,
-                lineHeight: 20,
-                marginTop: 14,
-              }}
-            >
-              Email verification confirms sign-in and keeps your account protected. It
-              does not publish your profile, enable matching, approve identity
-              verification, or open paid features.
-            </Text>
-          </View>
-
-          <TouchableOpacity
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
+        <>
+          <Button label="Open email app" onPress={openEmailApp} fullWidth />
+          <Button
+            label="I opened the link"
+            variant="secondary"
             onPress={handleManualCheck}
-            disabled={isCheckingManually}
-            activeOpacity={0.84}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isCheckingManually
-                ? "Checking email verification"
-                : "Check email verification again"
-            }
-            accessibilityHint="Checks whether the latest verification link has been accepted"
-            accessibilityState={{ disabled: isCheckingManually }}
-            style={{
-              marginTop: 20,
-              minHeight: 56,
-              padding: 16,
-              backgroundColor: isCheckingManually
-                ? "rgba(255, 255, 255, 0.05)"
-                : "rgba(255, 255, 255, 0.08)",
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.2)",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {isCheckingManually ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text
-                style={{
-                  color: "rgba(255,255,255,0.8)",
-                  fontFamily: "DMSans",
-                  fontSize: 14,
-                  fontWeight: "600",
-                }}
-              >
-                I opened the link - Check again
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          <Text
-            style={{
-              color: "rgba(255,255,255,0.6)",
-              textAlign: "center",
-              marginTop: 12,
-              fontSize: 12,
-              fontFamily: "DMSans",
-              paddingHorizontal: 24,
-              lineHeight: 18,
-              fontStyle: "italic",
-            }}
-          >
-            Already verified somewhere else? Go back to sign in with the same
-            email.
-          </Text>
-
+            loading={isCheckingManually}
+            fullWidth
+          />
+          <Button label="Send a new link" variant="ghost" onPress={handleResend} />
           {isBetaDemoModeEnabled() ? (
-            <TouchableOpacity
-              onPress={handleBetaPreview}
-              activeOpacity={0.84}
-              accessibilityRole="button"
-              accessibilityLabel="Continue in beta preview"
-              accessibilityHint="Opens the main app with seeded demo data without verifying this email"
-              style={{
-                marginTop: 16,
-                minHeight: 52,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                backgroundColor: "rgba(141, 105, 246, 0.18)",
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: "rgba(255, 255, 255, 0.22)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
-                style={{
-                  color: "rgba(255,255,255,0.88)",
-                  fontFamily: "DMSans",
-                  fontSize: 14,
-                  fontWeight: "600",
-                  textAlign: "center",
-                }}
-              >
-                Continue in beta preview
-              </Text>
-              <Text
-                style={{
-                  color: "rgba(255,255,255,0.62)",
-                  fontFamily: "DMSans",
-                  fontSize: 12,
-                  lineHeight: 17,
-                  marginTop: 4,
-                  textAlign: "center",
-                }}
-              >
-                Seeded demo data only. No verification or profile write is sent.
-              </Text>
-            </TouchableOpacity>
+            <Button label="Continue in preview" variant="ghost" onPress={handleBetaPreview} />
           ) : null}
+        </>
+      }
+    >
+      <View style={styles.body}>
+        <View style={styles.icon}>
+          <MailCheck size={32} color={color.accentText} />
         </View>
+        <AppText variant="title" align="center" accessibilityRole="header">
+          Check your email
+        </AppText>
+        <AppText tone="secondary" align="center">
+          {email ? `Tap the link we sent to ${email}.` : "Tap the link we sent you."}
+        </AppText>
+        <AppText variant="small" tone="muted" align="center">
+          This screen moves on by itself once you do.
+        </AppText>
+        {sessionExpired ? (
+          <>
+            <Notice text="Your sign-up session expired. Please sign up again." />
+            <Button label="Sign up again" onPress={() => router.replace("/(auth)/signup")} />
+          </>
+        ) : status ? (
+          <Notice text={status} onDismiss={() => setStatus(null)} />
+        ) : null}
+        <Button label="Back to sign in" variant="ghost" onPress={handleBackToSignIn} />
       </View>
-    </View>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  body: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md },
+  icon: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceHigh,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: space.sm,
+  },
+});

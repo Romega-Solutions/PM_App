@@ -53,15 +53,6 @@ jest.mock("@/src/stores/authStore", () => ({
   ),
 }));
 
-jest.mock("@/src/features/profile/components/ProfileHeader", () => ({
-  ProfileHeader: "ProfileHeader",
-}));
-
-jest.mock("@/src/features/profile/components/ProfileMenuList", () => ({
-  ProfileMenuList: "ProfileMenuList",
-  getDefaultMenuItems: jest.fn(() => []),
-}));
-
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createProfileData } = require("../ProfileScreen");
 

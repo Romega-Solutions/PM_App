@@ -48,6 +48,8 @@ function normalizeRelationshipGoal(value: string): string | null {
   if (
     normalized.includes("dating") ||
     normalized.includes("casual") ||
+    normalized.includes("genuine") ||
+    normalized.includes("connection") ||
     normalized.includes("not sure") ||
     normalized.includes("still deciding")
   ) {

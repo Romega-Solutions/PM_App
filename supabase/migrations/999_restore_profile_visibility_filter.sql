@@ -19,6 +19,7 @@ SELECT
   p.photos,
   p.bio,
   p.country,
+  p.nationality,
   p.city,
   p.height_cm,
   p.body_type,

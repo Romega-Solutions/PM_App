@@ -79,25 +79,6 @@ const SEED_PROFILES: ProfileCardData[] = [
     bodyType: "Average",
   }),
   buildSeedProfile({
-    id: "seed-02",
-    userType: "filipina",
-    modelId: "model-02-beach",
-    primaryPoseId: "pose-01-sunlit-shore",
-    name: "Angela",
-    age: 25,
-    location: "Cebu City, Philippines",
-    distance: "Demo profile",
-    verified: false,
-    interests: ["Beach", "Diving", "Photography"],
-    bio: "Coastal weekends keep me balanced. I like clear intentions, kind humor, and someone who can enjoy quiet sunsets without rushing.",
-    occupation: "Marine Tour Coordinator",
-    relationshipGoal: "dating",
-    languages: ["English", "Cebuano", "Tagalog"],
-    education: "Tourism Management",
-    heightCm: 160,
-    bodyType: "Athletic",
-  }),
-  buildSeedProfile({
     id: "seed-03",
     userType: "filipina",
     modelId: "model-03-evening",
@@ -217,6 +198,7 @@ const SEED_PROFILES: ProfileCardData[] = [
     age: 34,
     userType: "foreigner",
     location: "Austin, United States",
+    nationality: "American",
     distance: "Demo profile",
     image: {
       uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80",
@@ -239,6 +221,7 @@ const SEED_PROFILES: ProfileCardData[] = [
     age: 39,
     userType: "foreigner",
     location: "Vancouver, Canada",
+    nationality: "Canadian",
     distance: "Demo profile",
     image: {
       uri: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=900&q=80",
@@ -261,6 +244,7 @@ const SEED_PROFILES: ProfileCardData[] = [
     age: 31,
     userType: "foreigner",
     location: "Sydney, Australia",
+    nationality: "Australian",
     distance: "Demo profile",
     image: {
       uri: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=900&q=80",
@@ -283,6 +267,7 @@ const SEED_PROFILES: ProfileCardData[] = [
     age: 42,
     userType: "foreigner",
     location: "London, United Kingdom",
+    nationality: "British",
     distance: "Demo profile",
     image: {
       uri: "https://images.unsplash.com/photo-1530268729831-4b0b9e170218?auto=format&fit=crop&w=900&q=80",

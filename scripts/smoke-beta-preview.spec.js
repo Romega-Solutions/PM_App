@@ -1,18 +1,23 @@
+// Beta preview smoke test (redesign, Dec 2026): 3 tabs (Discover, Chats, Profile),
+// the light screens, and the preview-only safety flows.
+//   npm run smoke:beta-preview                              -> https://beta.pinaymate.com
+//   PM_APP_BETA_URL=http://localhost:8092 npm run smoke:beta-preview -> a local web export
+// A local export built with placeholder Supabase values has no backend, so on
+// localhost the placeholder host's failed requests and session-refresh errors are ignored.
 const { test, expect } = require("@playwright/test");
-const path = require("node:path");
 
 const BASE_URL = process.env.PM_APP_BETA_URL || "https://beta.pinaymate.com";
-const PROFILE_PHOTO_FIXTURE = path.join(
-  __dirname,
-  "..",
-  "assets",
-  "images",
-  "icon.png",
-);
+const OFFLINE_PREVIEW = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE_URL);
+const PLACEHOLDER_BACKEND = "your-project-ref.supabase.co";
+
 const FILIPINA_CARD =
-  /(?:Maria, 28|Angela, 25|Grace, 30|Samantha, 31|Kyla, 24|Francesca, 27|Leah, 32|Trisha, 28)/;
+  /(?:Maria, 28|Grace, 30|Samantha, 31|Kyla, 24|Francesca, 27|Leah, 32|Trisha, 28)/;
 const FOREIGNER_CARD = /(?:Daniel, 34|James, 39|Michael, 31|Thomas, 42)/;
 const MARRIAGE_FILIPINA_CARD = /(?:Samantha, 31|Leah, 32)/;
+const SAFETY_RPC = /\/rpc\/(submit_user_report|block_user|unmatch_user)/;
+
+const MOBILE = { width: 390, height: 844 };
+const LAPTOP = { width: 1366, height: 900 };
 
 function collectPageNoise(page) {
   const consoleErrors = [];
@@ -20,9 +25,10 @@ function collectPageNoise(page) {
   const failedRequests = [];
 
   page.on("console", (message) => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (OFFLINE_PREVIEW && /Session refresh failed|Failed to load resource/.test(text)) return;
+    consoleErrors.push(text);
   });
 
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -30,18 +36,21 @@ function collectPageNoise(page) {
   page.on("requestfailed", (request) => {
     const url = request.url();
     const failureText = request.failure()?.errorText || "";
-    const isNavigationAbort = failureText.includes("ERR_ABORTED");
-
-    if (
-      !isNavigationAbort &&
-      !url.includes("favicon") &&
-      !url.includes("analytics")
-    ) {
-      failedRequests.push(`${request.method()} ${url} ${failureText}`);
-    }
+    if (failureText.includes("ERR_ABORTED")) return;
+    if (url.includes("favicon") || url.includes("analytics")) return;
+    if (OFFLINE_PREVIEW && url.includes(PLACEHOLDER_BACKEND)) return;
+    failedRequests.push(`${request.method()} ${url} ${failureText}`);
   });
 
   return { consoleErrors, pageErrors, failedRequests };
+}
+
+function watchSafetyRequests(page) {
+  const sent = [];
+  page.on("request", (request) => {
+    if (SAFETY_RPC.test(request.url())) sent.push(`${request.method()} ${request.url()}`);
+  });
+  return sent;
 }
 
 async function assertNoCriticalNoise(noise) {
@@ -53,657 +62,267 @@ async function assertNoCriticalNoise(noise) {
   ).toEqual([]);
 }
 
-async function assertBottomNav(page) {
-  for (const label of ["Discover", "Liked You", "Messages", "You"]) {
-    const locator = page.getByText(label, { exact: true }).last();
-    await assertVisibleWithinViewport(page, locator, `${label} tab`);
-  }
-}
-
 async function assertNoDocumentHorizontalOverflow(page, label) {
   await expect
     .poll(
       async () =>
         page.evaluate(() => {
-          const documentElement = document.documentElement;
-          const body = document.body;
-          const documentOverflow =
-            documentElement.scrollWidth - documentElement.clientWidth;
-          const bodyOverflow = body.scrollWidth - body.clientWidth;
-
+          const documentOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+          const bodyOverflow = document.body.scrollWidth - document.body.clientWidth;
           return Math.max(documentOverflow, bodyOverflow);
         }),
-      {
-        message: `${label} horizontal overflow`,
-        timeout: 15000,
-      },
+      { message: `${label} horizontal overflow`, timeout: 15000 },
     )
     .toBeLessThanOrEqual(1);
 }
 
-async function openCurrentProfileDetails(page) {
-  await page.getByRole("button", { name: "View profile details" }).click();
-  await expect(page.getByText("Something feels off?", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-}
-
-async function startPreview(
-  page,
-  label,
-  expectedCardPattern,
-  blockedCardPattern,
-) {
-  await page.goto(`${BASE_URL}/welcome`, { waitUntil: "domcontentloaded" });
-  await page.evaluate(() => window.localStorage.clear());
-  await page.goto(`${BASE_URL}/welcome`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText(label, { exact: true })).toBeVisible({
-    timeout: 20000,
-  });
-  await page.getByText(label, { exact: true }).click();
-  await expect(page.getByText(expectedCardPattern).first()).toBeVisible({
-    timeout: 30000,
-  });
-  await expect(page.getByText(blockedCardPattern)).toHaveCount(0);
-  await assertBottomNav(page);
-  await assertNoDocumentHorizontalOverflow(page, `${label} discover`);
-}
-
-async function exerciseDemoLikedYouActions(page) {
-  await page.getByText("Liked You", { exact: true }).last().click();
-  await expect(page.getByText("Before you message", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByText("Beta preview", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-
-  await page
-    .getByLabel("Match filters")
-    .getByText("Mutual", { exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: /^Message / }).first(),
-  ).toBeVisible({ timeout: 15000 });
-
-  await page.getByRole("button", { name: /^Report or block / }).first().click();
-  await expect(page.getByText("Report member", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-  await page
-    .getByRole("radio", {
-      name: "Scam, money request, or suspicious behavior",
-    })
-    .click();
-  await page
-    .getByLabel("Report details")
-    .fill("Demo liked-you proof: suspicious off-app payment request.");
-  await page.getByRole("button", { name: "Send private report" }).click();
-  await expect(
-    page.getByText("Demo report and block recorded", { exact: true }),
-  ).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("No real report or block was sent.")).toBeVisible();
-  await page.getByRole("button", { name: "Close report form" }).click();
-
-  await page.getByRole("button", { name: /^Unmatch with / }).first().click();
-  await expect(page.getByText("Beta preview action", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByText(/No real unmatch was sent/)).toBeVisible();
-
-  await page.getByRole("button", { name: /^Message / }).first().click();
-  await expect(page.getByText(/Demo chat/).first()).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(
-    page.getByText("Demo chat replies and photos stay local on this device."),
-  ).toBeVisible({ timeout: 15000 });
-}
-
-async function uploadDemoChatPhotoThroughPicker(page) {
-  const fileChooserPromise = page.waitForEvent("filechooser", {
-    timeout: 15000,
-  });
-
-  await page.getByRole("button", { name: "Attach demo photo" }).click();
-  const fileChooser = await fileChooserPromise;
-  await fileChooser.setFiles(PROFILE_PHOTO_FIXTURE);
-
-  await expect(page.getByLabel(/You: Photo message,/).last()).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByLabel("You sent a photo").last()).toBeVisible({
-    timeout: 15000,
-  });
-}
-
-async function setNamedRangeInput(page, name, value) {
-  const slider = page.getByRole("slider", { name });
-  await expect(slider).toBeVisible({ timeout: 15000 });
-  await slider.evaluate((element, nextValue) => {
-    const valueSetter = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    valueSetter?.call(element, nextValue);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
-  }, String(value));
-}
-
 async function assertVisibleWithinViewport(page, locator, label) {
-  await expect(locator, label).toBeVisible({ timeout: 15000 });
+  await expect(locator, `${label} visible`).toBeVisible({ timeout: 15000 });
   await expect
     .poll(
       async () => {
         const box = await locator.boundingBox();
         const viewport = page.viewportSize();
-
-        if (!box || !viewport) {
-          return "missing";
-        }
-
-        const isInsideViewport =
-          box.x >= 0 &&
-          box.x + box.width <= viewport.width &&
-          box.y >= 0 &&
-          box.y + box.height <= viewport.height;
-
-        return isInsideViewport
-          ? "inside"
-          : `x=${box.x}, right=${box.x + box.width}, y=${box.y}, bottom=${
-              box.y + box.height
-            }, viewport=${viewport.width}x${viewport.height}`;
+        if (!box || !viewport) return "missing";
+        const inside =
+          box.x >= -1 &&
+          box.y >= -1 &&
+          box.x + box.width <= viewport.width + 1 &&
+          box.y + box.height <= viewport.height + 1;
+        return inside ? "inside" : `outside ${JSON.stringify(box)}`;
       },
-      {
-        message: `${label} inside viewport`,
-        timeout: 15000,
-      },
+      { message: `${label} inside viewport`, timeout: 15000 },
     )
     .toBe("inside");
 }
 
-async function exerciseAuthEntryScreens(page) {
-  await page.goto(`${BASE_URL}/signin`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Welcome back", { exact: true })).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByRole("button", { name: "Forgot password" })).toBeVisible({
+function tab(page, label) {
+  return page.getByRole("tab", { name: label });
+}
+
+async function assertTabs(page) {
+  for (const label of ["Discover", "Chats", "Profile"]) {
+    await assertVisibleWithinViewport(page, tab(page, label), `${label} tab`);
+  }
+}
+
+// From Welcome: "As a member abroad" shows Filipina profiles; "As a Filipina" shows members abroad.
+async function startPreview(page, label, expectedCardPattern, blockedCardPattern) {
+  await page.goto(`${BASE_URL}/welcome`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => window.localStorage.clear());
+  await page.goto(`${BASE_URL}/welcome`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: label }).click({ timeout: 20000 });
+  await expect(page.getByText(expectedCardPattern).first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(blockedCardPattern)).toHaveCount(0);
+  await assertTabs(page);
+  await assertNoDocumentHorizontalOverflow(page, `${label} discover`);
+}
+
+async function openFirstChat(page) {
+  await tab(page, "Chats").click();
+  await expect(page.getByRole("heading", { name: "Chats" })).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: /^[A-Z][a-z]+\. / }).first().click();
+  await expect(page.getByRole("textbox", { name: /^Message / })).toBeVisible({ timeout: 15000 });
+}
+
+async function fillReportAndSend(page, reasonLabel, details) {
+  await expect(page.getByText(/^Report [A-Z]/).first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: reasonLabel, exact: true }).click();
+  await page.getByRole("textbox", { name: "Details (optional)" }).fill(details);
+  await expect(page.getByRole("switch", { name: /^Also block / })).toBeChecked();
+  const send = page.getByRole("button", { name: "Send report" });
+  await send.scrollIntoViewIfNeeded();
+  await assertVisibleWithinViewport(page, send, "send report button");
+  await send.click();
+  await expect(page.getByText("Preview only: no real report or block was sent.")).toBeVisible({
     timeout: 15000,
   });
-
-  await page.getByText("Create Account", { exact: true }).click();
-  await expect(
-    page.getByText("Choose your profile path", { exact: true }),
-  ).toBeVisible({ timeout: 15000 });
-  await expect(
-    page.getByRole("button", { name: "Choose a profile type before continuing" }),
-  ).toBeDisabled();
-  await page.getByRole("radio", { name: "I am a foreign man" }).click();
-  await page.getByRole("button", { name: "Continue to account signup" }).click();
-
-  await expect(
-    page.getByText("Create your Foreign Man profile", { exact: true }),
-  ).toBeVisible({ timeout: 15000 });
-  await expect(
-    page.getByText("Email signup is the active path", { exact: true }),
-  ).toBeVisible({ timeout: 15000 });
-
-  await page.getByRole("button", { name: "Create profile" }).click();
-  await expect(page.getByText("First name is required")).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByText("Email is required")).toBeVisible();
-  await expect(page.getByText("Password is required")).toBeVisible();
-
-  await page.getByRole("textbox", { name: "First name" }).fill("A");
-  await page.getByRole("textbox", { name: "Email" }).fill("not-an-email");
-  await page
-    .getByRole("textbox", { name: "Password", exact: true })
-    .fill("short");
-  await page
-    .getByRole("textbox", { name: "Confirm Password" })
-    .fill("different");
-  await page.getByRole("button", { name: "Show password" }).click();
-  await page.getByRole("button", { name: "Show confirm password" }).click();
-  await page.getByRole("button", { name: "Create profile" }).click();
-  await expect(page.getByText("First name must be at least 2 characters")).toBeVisible();
-  await expect(page.getByText("Please enter a valid email")).toBeVisible();
-  await expect(page.getByText("Password must be at least 8 characters")).toBeVisible();
-  await expect(page.getByText("Passwords do not match")).toBeVisible();
-
-  await page.goto(`${BASE_URL}/forgot-password`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Reset Password", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-  await page.getByRole("button", { name: "Send password reset link to your email" }).click();
-  await expect(
-    page.getByText("Enter the email address connected to your account."),
-  ).toBeVisible({ timeout: 15000 });
-  await page
-    .getByRole("textbox", { name: "Email Address" })
-    .fill("invalid-email");
-  await page.getByRole("button", { name: "Send password reset link to your email" }).click();
-  await expect(
-    page.getByText("Use a valid email address, like name@example.com."),
-  ).toBeVisible();
-
-  await page.goto(`${BASE_URL}/reset-password`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Create New Password", { exact: true })).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByText("Password must include", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Update your password" }).click();
-  await expect(page.getByText("Password is required.")).toBeVisible({
-    timeout: 15000,
-  });
-  await page
-    .getByRole("textbox", { name: "New Password", exact: true })
-    .fill("NewPassword1!");
-  await page
-    .getByRole("textbox", { name: "Confirm New Password" })
-    .fill("Different1!");
-  await page.getByRole("button", { name: "Show new password" }).click();
-  await page.getByRole("button", { name: "Show confirmed password" }).click();
-  await page.getByRole("button", { name: "Update your password" }).click();
-  await expect(page.getByText("Passwords do not match.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 }
 
 test.describe("PinayMate beta preview smoke", () => {
   const viewports = [
-    { name: "mobile", width: 390, height: 844 },
-    { name: "laptop", width: 1366, height: 900 },
+    { name: "mobile", ...MOBILE },
+    { name: "laptop", ...LAPTOP },
     { name: "desktop", width: 1512, height: 982 },
   ];
 
   for (const viewport of viewports) {
-    test(`${viewport.name}: previews, switch, messages, and nav`, async ({
-      page,
-    }) => {
+    test(`${viewport.name}: both previews, tabs and preview switch`, async ({ page }) => {
       test.setTimeout(90000);
-      await page.setViewportSize(viewport);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const noise = collectPageNoise(page);
 
-      await startPreview(
-        page,
-        "Foreigner preview",
-        FILIPINA_CARD,
-        FOREIGNER_CARD,
-      );
-      await page.getByText("Messages", { exact: true }).last().click();
-      await expect(page.getByText("Beta seeded inbox", { exact: true })).toBeVisible({
-        timeout: 15000,
-      });
-      await assertNoDocumentHorizontalOverflow(
-        page,
-        `${viewport.name} foreigner messages`,
-      );
-      await page.getByText("You", { exact: true }).last().click();
-      await expect(
-        page.getByRole("button", { name: "Switch to foreigner preview" }),
-      ).toBeVisible({ timeout: 15000 });
-      await assertNoDocumentHorizontalOverflow(
-        page,
-        `${viewport.name} foreigner profile`,
-      );
-      await page
-        .getByRole("button", { name: "Switch to Pinay preview" })
-        .click();
-      await expect(
-        page.getByRole("button", { name: "Switch to Pinay preview" }),
-      ).toBeVisible({ timeout: 15000 });
-      await page.getByText("Discover", { exact: true }).last().click();
-      await expect(page.getByText(FOREIGNER_CARD).first()).toBeVisible({
-        timeout: 30000,
-      });
+      await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+
+      await tab(page, "Chats").click();
+      await expect(page.getByRole("heading", { name: "Chats" })).toBeVisible({ timeout: 15000 });
+      await assertNoDocumentHorizontalOverflow(page, `${viewport.name} chats`);
+
+      await tab(page, "Profile").click();
+      await expect(page.getByRole("button", { name: "Edit profile" })).toBeVisible({ timeout: 15000 });
+      await assertNoDocumentHorizontalOverflow(page, `${viewport.name} profile`);
+
+      // Switch the preview side from Profile, then Discover shows the other side.
+      await page.getByRole("button", { name: "Filipina member" }).click();
+      await tab(page, "Discover").click();
+      await expect(page.getByText(FOREIGNER_CARD).first()).toBeVisible({ timeout: 30000 });
       await expect(page.getByText(FILIPINA_CARD)).toHaveCount(0);
-      await assertBottomNav(page);
-      await assertNoDocumentHorizontalOverflow(
-        page,
-        `${viewport.name} switched discover`,
-      );
+      await assertTabs(page);
 
-      await startPreview(page, "Pinay preview", FOREIGNER_CARD, FILIPINA_CARD);
-      await page.getByText("Messages", { exact: true }).last().click();
-      await expect(page.getByText("Your note about family")).toBeVisible({
-        timeout: 15000,
-      });
-      await assertNoDocumentHorizontalOverflow(
-        page,
-        `${viewport.name} pinay messages`,
-      );
-
+      await startPreview(page, "As a Filipina", FOREIGNER_CARD, FILIPINA_CARD);
       await assertNoCriticalNoise(noise);
     });
   }
 
-  test("laptop: demo safety report and block uses preview-safe receipt", async ({
-    page,
-  }) => {
+  test("mobile: Discover report stays preview-only and hides the profile", async ({ page }) => {
     test.setTimeout(90000);
-    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.setViewportSize(MOBILE);
     const noise = collectPageNoise(page);
+    const safetyRequests = watchSafetyRequests(page);
 
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-    await openCurrentProfileDetails(page);
-    await page.getByRole("button", { name: /Report or block/ }).click();
-    await expect(page.getByText("Report member", { exact: true })).toBeVisible({
+    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    const moreButton = page.getByRole("button", { name: /^More options for / }).first();
+    const reportedName = (await moreButton.getAttribute("aria-label")).replace("More options for ", "");
+    await moreButton.click();
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+
+    await fillReportAndSend(page, "Scam or money request", "Smoke test: asked for money off the app.");
+
+    await expect(page.getByRole("button", { name: `More options for ${reportedName}` })).toHaveCount(0, {
       timeout: 15000,
     });
+    expect(safetyRequests, "real safety RPC requests").toEqual([]);
+    await assertTabs(page);
+    await assertNoCriticalNoise(noise);
+  });
 
-    await page
-      .getByRole("radio", {
-        name: "Scam, money request, or suspicious behavior",
-      })
-      .click();
-    await page
-      .getByLabel("Report details")
-      .fill("Demo safety proof: suspicious off-app payment request.");
-    await expect(
-      page.getByText(
-        "Recommended for safety reports. Blocking helps prevent future discovery, chat, and media access between you.",
-      ),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Send private report" }).click();
+  test("laptop: seeded chat sends a local reply and reports from the menu", async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize(LAPTOP);
+    const noise = collectPageNoise(page);
+    const safetyRequests = watchSafetyRequests(page);
+    const reply = "Smoke test reply: staying respectful and inside the app.";
 
-    await expect(
-      page.getByText("Demo report and block recorded", { exact: true }),
-    ).toBeVisible({ timeout: 15000 });
-    await expect(
-      page.getByText("No real report or block was sent."),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Close report form" }).click();
-    await assertBottomNav(page);
+    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await openFirstChat(page);
+
+    await page.getByRole("textbox", { name: /^Message / }).fill(reply);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByLabel(new RegExp(`^You: ${reply}`))).toBeVisible({ timeout: 15000 });
+
+    await page.getByRole("button", { name: /^More options for / }).click();
+    await expect(page.getByRole("button", { name: "Block", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Unmatch", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+
+    await fillReportAndSend(page, "Harassment", "Smoke test: repeated unwanted messages.");
+    expect(safetyRequests, "real safety RPC requests").toEqual([]);
+    await assertNoCriticalNoise(noise);
+  });
+
+  test("mobile: filters save in preview and narrow the feed", async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize(MOBILE);
+    const noise = collectPageNoise(page);
+
+    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await page.getByRole("button", { name: "Discovery filters" }).click();
+    await expect(page.getByText("Filters", { exact: true })).toBeVisible({ timeout: 15000 });
+
+    for (const control of ["From: more", "To: less", "Up to: more"]) {
+      await assertVisibleWithinViewport(page, page.getByRole("button", { name: control, exact: true }), control);
+    }
+    await page.getByRole("button", { name: "Marriage", exact: true }).click();
+
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await assertVisibleWithinViewport(page, save, "save filters button");
+    await save.click();
+
+    await expect(page.getByText(MARRIAGE_FILIPINA_CARD).first()).toBeVisible({ timeout: 30000 });
+    await assertTabs(page);
+    await assertNoCriticalNoise(noise);
+  });
+
+  test("mobile: settings pages open from Profile", async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize(MOBILE);
+    const noise = collectPageNoise(page);
+
+    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await tab(page, "Profile").click();
+
+    const pages = [
+      ["Discovery preferences", "Discovery"],
+      ["Notifications", "Notifications"],
+      ["Privacy and safety", "Privacy and safety"],
+      ["Help", "Help"],
+      ["About", "About"],
+    ];
+    for (const [row, title] of pages) {
+      await page.getByRole("button", { name: row, exact: true }).click();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 15000 });
+      await assertNoDocumentHorizontalOverflow(page, `${title} page`);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Edit profile" })).toBeVisible({ timeout: 15000 });
+    }
 
     await assertNoCriticalNoise(noise);
   });
 
-  test("laptop: seeded chat opens and sends a local demo reply", async ({
-    page,
-  }) => {
+  test("laptop: sign-up, sign-in and password screens validate", async ({ page }) => {
     test.setTimeout(90000);
-    await page.setViewportSize({ width: 1366, height: 900 });
-    const noise = collectPageNoise(page);
-    const demoReply =
-      "Demo smoke reply: staying respectful and inside the app.";
-
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-    await page.getByText("Messages", { exact: true }).last().click();
-    await expect(page.getByText("Beta seeded inbox", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-
-    await page.getByRole("button", { name: /Open chat with/ }).first().click();
-    await expect(page.getByText(/Demo chat/).first()).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(
-      page.getByText("Demo chat replies and photos stay local on this device."),
-    ).toBeVisible({ timeout: 15000 });
-
-    await page.getByLabel("Message input").fill(demoReply);
-    await page.getByRole("button", { name: "Send demo reply" }).click();
-    await expect(page.getByLabel(new RegExp(`^You: ${demoReply}`))).toBeVisible({
-      timeout: 15000,
-    });
-
-    await uploadDemoChatPhotoThroughPicker(page);
-
-    await page
-      .getByRole("button", { name: /Open safety options for/ })
-      .first()
-      .click();
-    await expect(page.getByText("Report safety concern", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(page.getByText("Demo block", { exact: true })).toBeVisible();
-    await expect(page.getByText("Unmatch only", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Close safety options" }).click();
-
-    await assertNoCriticalNoise(noise);
-  });
-
-  test("mobile: seeded chat safety report stays local and fits", async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    const noise = collectPageNoise(page);
-    const realSafetyRequests = [];
-    page.on("request", (request) => {
-      if (
-        /\/rpc\/(submit_user_report|block_user|unmatch_user)/.test(
-          request.url(),
-        )
-      ) {
-        realSafetyRequests.push(`${request.method()} ${request.url()}`);
-      }
-    });
-
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-    await page.getByText("Messages", { exact: true }).last().click();
-    await expect(page.getByText("Beta seeded inbox", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-
-    await page.getByRole("button", { name: /Open chat with/ }).first().click();
-    await expect(page.getByText(/Demo chat/).first()).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(
-      page.getByText("Demo chat replies and photos stay local on this device."),
-    ).toBeVisible({ timeout: 15000 });
-
-    await page
-      .getByRole("button", { name: /Open safety options for/ })
-      .first()
-      .click();
-
-    const reportButton = page.getByRole("button", {
-      name: /Report safety concern about/,
-    });
-    const demoBlockButton = page.getByRole("button", {
-      name: /Record demo block for/,
-    });
-    const demoUnmatchButton = page.getByRole("button", {
-      name: /Record demo unmatch with/,
-    });
-
-    await assertVisibleWithinViewport(
-      page,
-      reportButton,
-      "chat safety report button",
-    );
-    await assertVisibleWithinViewport(
-      page,
-      demoBlockButton,
-      "chat safety demo block button",
-    );
-    await assertVisibleWithinViewport(
-      page,
-      demoUnmatchButton,
-      "chat safety demo unmatch button",
-    );
-
-    await reportButton.click();
-    await expect(page.getByText("Report member", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-    await page
-      .getByRole("radio", {
-        name: "Scam, money request, or suspicious behavior",
-      })
-      .click();
-    await page
-      .getByLabel("Report details")
-      .fill("Mobile demo chat safety proof: suspicious off-app payment request.");
-
-    const sendReportButton = page.getByRole("button", {
-      name: "Send private report",
-    });
-    await sendReportButton.scrollIntoViewIfNeeded();
-    await assertVisibleWithinViewport(
-      page,
-      sendReportButton,
-      "send private report button",
-    );
-    await sendReportButton.click();
-
-    await expect(
-      page.getByText("Demo report and block recorded", { exact: true }),
-    ).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("No real report or block was sent.")).toBeVisible();
-    await page.waitForTimeout(500);
-    expect(realSafetyRequests, "real safety RPC requests").toEqual([]);
-    await page.getByRole("button", { name: "Close report form" }).click();
-
-    await assertNoCriticalNoise(noise);
-  });
-
-  test("laptop: liked-you demo actions stay local and open seeded chat", async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.setViewportSize(LAPTOP);
     const noise = collectPageNoise(page);
 
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-    await exerciseDemoLikedYouActions(page);
+    // Sign in
+    await page.goto(`${BASE_URL}/signin`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Welcome back", { exact: true })).toBeVisible({ timeout: 20000 });
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByText("Enter your email.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Enter your password.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Forgot password?" })).toBeVisible();
 
-    await assertNoCriticalNoise(noise);
-  });
+    // Sign-up step 1
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await expect(page.getByText("Create your account", { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Step 1 of 5")).toBeVisible();
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await expect(page.getByText("Choose one to continue.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Enter at least 2 letters.")).toBeVisible();
+    await expect(page.getByText("Enter a valid email.")).toBeVisible();
+    await page.getByRole("button", { name: "From abroad", exact: true }).click();
+    await page.getByRole("textbox", { name: "First name" }).fill("A");
+    await page.getByRole("textbox", { name: "Email" }).fill("not-an-email");
+    await page.getByRole("textbox", { name: "Password" }).fill("short");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await expect(page.getByText("Choose one to continue.")).toHaveCount(0);
+    await expect(page.getByText("Enter at least 2 letters.")).toBeVisible();
+    await expect(page.getByText("Enter a valid email.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Privacy Policy" })).toBeVisible();
 
-  test("laptop: auth signup and recovery entry screens validate", async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    await page.setViewportSize({ width: 1366, height: 900 });
-    const noise = collectPageNoise(page);
-
-    await exerciseAuthEntryScreens(page);
-
-    await assertNoCriticalNoise(noise);
-  });
-
-  test("laptop: demo discovery filters save and update the seeded feed", async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    await page.setViewportSize({ width: 1366, height: 900 });
-    const noise = collectPageNoise(page);
-
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-
-    page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toContain("Demo filters saved");
-      await dialog.accept();
-    });
-
-    await page
-      .getByRole("button", { name: "Adjust discovery filters" })
-      .first()
-      .click();
-    await expect(page.getByText("Discovery filters", { exact: true })).toBeVisible({
+    // Forgot password
+    await page.goto(`${BASE_URL}/forgot-password`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Reset password", { exact: true })).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByText("Enter the email address connected to your account.")).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByText("Age range", { exact: true })).toBeVisible();
-    await expect(page.getByText("Distance radius", { exact: true })).toBeVisible();
-    await expect(page.getByText("Relationship goal", { exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "Email" }).fill("invalid-email");
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByText("Use a valid email address, like name@example.com.")).toBeVisible();
 
-    await page.getByRole("radio", { name: /marriage/i }).click();
-    await page.getByRole("button", { name: "Save discovery filters" }).click();
-
-    await expect(page.getByText(MARRIAGE_FILIPINA_CARD).first()).toBeVisible({
-      timeout: 30000,
-    });
-    await assertBottomNav(page);
-
-    await assertNoCriticalNoise(noise);
-  });
-
-  test("mobile: demo discovery filters expose usable age controls", async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    const noise = collectPageNoise(page);
-
-    await startPreview(
-      page,
-      "Foreigner preview",
-      FILIPINA_CARD,
-      FOREIGNER_CARD,
-    );
-
-    page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toContain("Demo filters saved");
-      await dialog.accept();
-    });
-
-    await page
-      .getByRole("button", { name: "Adjust discovery filters" })
-      .first()
-      .click();
-    await expect(page.getByText("Discovery filters", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-    await assertVisibleWithinViewport(
-      page,
-      page.getByRole("slider", { name: "Minimum age" }),
-      "minimum age slider",
-    );
-    await assertVisibleWithinViewport(
-      page,
-      page.getByRole("slider", { name: "Maximum age" }),
-      "maximum age slider",
-    );
-
-    await setNamedRangeInput(page, "Minimum age", 30);
-    await setNamedRangeInput(page, "Maximum age", 36);
-    await expect(page.getByText("30-36", { exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-
-    await page.getByRole("radio", { name: /marriage/i }).click();
-    await page
-      .getByRole("button", { name: "Save discovery filters" })
-      .scrollIntoViewIfNeeded();
-    await assertVisibleWithinViewport(
-      page,
-      page.getByRole("button", { name: "Save discovery filters" }),
-      "save discovery filters button",
-    );
-    await page.getByRole("button", { name: "Save discovery filters" }).click();
-
-    await expect(page.getByText(MARRIAGE_FILIPINA_CARD).first()).toBeVisible({
-      timeout: 30000,
-    });
-    await assertBottomNav(page);
+    // New password
+    await page.goto(`${BASE_URL}/reset-password`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("New password", { exact: true }).first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Password is required.")).toBeVisible({ timeout: 15000 });
+    await page.getByRole("textbox", { name: "New password", exact: true }).fill("ValidPass1!");
+    await page.getByRole("textbox", { name: "Confirm new password" }).fill("Different1!");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Passwords do not match.")).toBeVisible();
 
     await assertNoCriticalNoise(noise);
   });

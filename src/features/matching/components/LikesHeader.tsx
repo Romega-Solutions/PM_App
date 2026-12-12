@@ -47,7 +47,7 @@ const useStyles = makeStyles((theme) => ({
   title: {
     fontSize: Platform.OS === "ios" ? 32 : 30,
     fontFamily: "Lora-Bold",
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     letterSpacing: 0.6,
     marginBottom: 6,
   },

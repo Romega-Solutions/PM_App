@@ -10,7 +10,7 @@ const requiredFiles = [
     markers: [
       "setupDeepLinking",
       "useAuthPersistence",
-      "semanticColors.background",
+      "color.bg",
       "Restoring session...",
       "Loading...",
       "StatusBar",
@@ -23,13 +23,10 @@ const requiredFiles = [
   {
     path: "app/index.tsx",
     markers: [
+      // Light loading screen (Dec 6): logo on Banig paper, same as the native splash.
       "PinayMate logo",
-      "PinayMate",
-      "Profile-first Filipino dating",
       "Preparing PinayMate",
-      "maxFontSizeMultiplier",
-      "semanticColors.primary",
-      "colors.dalisay[950]",
+      "color.bg",
       "Redirect",
       "\"/(auth)/welcome\"",
     ],
@@ -52,98 +49,12 @@ const requiredFiles = [
     ],
   },
   {
-    path: "src/features/account/screens/PreferencesScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "account-preferences-launch-state-notice",
-      "Preference-based discovery",
-      "Preferences guide discovery",
-      "do not guarantee visibility, chat, or a match",
-      "do not override privacy settings, profile review",
-      "account availability",
-    ],
-  },
-  {
-    path: "src/features/account/screens/VerificationUploadScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "verification-upload-launch-state-notice",
-      "Private review, not instant approval",
-      "approval is not automatic",
-      "does not guarantee another member is safe",
-      "Skipping does not block account setup",
-      "verified badge appears only after approval",
-      "Submitting files does not automatically approve a verified badge",
-      "Skipping verification does not block setup",
-    ],
-  },
-  {
-    path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
-    markers: [
-      "Profile setup complete",
-      "clearer discovery",
-      "Matching can still vary",
-      "Enter PinayMate",
-      "Review safety and settings",
-    ],
-  },
-  {
-    path: "src/features/auth/screens/SignUpScreen.tsx",
-    markers: [
-      "Create your",
-      "Start with email signup",
-      "adjust privacy, verification, and discovery settings",
-      "Email signup is the active path",
-    ],
-  },
-  {
-    path: "src/features/auth/screens/VerifyEmailScreen.tsx",
-    markers: [
-      "Email verification confirms sign-in and keeps your account protected",
-      "does not publish your profile",
-      "enable matching",
-      "open paid features",
-    ],
-  },
-  {
     path: "app/(auth)/verify-phone.tsx",
     markers: [
       "Continue with email verification",
       "No SMS code is needed for this step",
       "does not send an SMS code",
       "protected account flow",
-    ],
-  },
-  {
-    path: "src/features/auth/screens/SignInScreen.tsx",
-    markers: [
-      "Welcome back",
-      "verified profiles",
-      "clear account recovery",
-      "Show password",
-      "/(auth)/user-type-selection",
-    ],
-  },
-  {
-    path: "src/components/auth/VerifyEmailHeader.tsx",
-    markers: [
-      "Check your email",
-      "Email verification step",
-      "Tap the newest link to protect your profile setup",
-    ],
-  },
-  {
-    path: "src/features/matching/screens/DiscoverScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "discover-launch-state-notice",
-      "Discovery depends on privacy settings",
-      "Visibility respected",
-      "Review details before liking",
-      "Retry this card",
-      "Adjust filters",
-      "profiles currently available for this launch stage",
-      "Privacy settings, profile review, distance filters",
     ],
   },
   {
@@ -219,55 +130,11 @@ const requiredFiles = [
       "aria-hidden",
     ],
   },
-  {
-    path: "src/features/matching/components/ProfileDetailsModal.tsx",
-    markers: [
-      "modalInterestDot",
-      "modalDetailsList",
-      "modalDetailRow",
-      "safetyRule",
-      "Report or block",
-    ],
-    forbiddenMarkers: [
-      "modalInterestTag",
-      "modalPill",
-      "modalPillsContainer",
-      "backgroundColor: \"rgba(239, 62, 120, 0.12)\"",
-    ],
-  },
-  {
-    path: "src/features/messaging/screens/ChatScreen.tsx",
-    markers: [
-      "Write the first message...",
-      "Type a respectful message...",
-      "Messaging paused while this finishes...",
-      "Message was not sent. Check your connection, review the text, and try again.",
-      "Photo sharing unlocks after your first text starts this matched conversation",
-      "Photo sharing available after first message",
-      "Only send photos you are comfortable sharing in this chat",
-      "Never",
-      "Report safety concern",
-      "Block member",
-      "Unmatch only",
-    ],
-  },
+
   {
     path: "src/features/messaging/components/MessageBubble.tsx",
     markers: [
       "Private chat photo",
-    ],
-  },
-  {
-    path: "app/(modals)/report-user.tsx",
-    markers: [
-      "What support receives",
-      "does not",
-      "ask for passwords, payment details, or ID documents",
-      "does not promise an instant moderation action",
-      "not an",
-      "emergency channel",
-      "Retry block",
-      "Reports help moderation review patterns",
     ],
   },
   {
@@ -286,64 +153,6 @@ const requiredFiles = [
       "no camera or microphone permission was",
       "Safety first",
       "Report or block",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/privacy.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "privacy-settings-launch-state-notice",
-      "Privacy controls",
-      "privacy preferences",
-      "current app access, safety review, and support process",
-      "Profile visibility, read receipts, and account deletion requests follow",
-      "Toggles are locked until PinayMate loads your saved privacy",
-      "Your profile is hidden",
-      "Account deletion is reviewed",
-      "support",
-      "may contact you before closing the request",
-      "Request Account Deletion",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/notifications.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "notification-settings-launch-state-notice",
-      "Notification controls",
-      "Push and email delivery depend on your device settings",
-      "Delivery depends on your device and contact settings",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/help.tsx",
-    markers: [
-      "Support by email",
-      "PinayMate support is email-first",
-      "not emergency service, live chat, or instant moderation",
-      "Do not send passwords",
-      "payment details, ID documents, or private message screenshots by",
-    ],
-  },
-  {
-    path: "app/(main)/profile-settings/about.tsx",
-    markers: [
-      "helps Filipina women and foreign men build intentional",
-      "Dating with more context",
-      "relationship intent, profile clarity",
-      "Privacy and safety controls",
-      "Verification review",
-      "Meaningful connections",
-    ],
-  },
-  {
-    path: "src/features/profile/screens/ProfileScreen.tsx",
-    markers: [
-      "Profile access",
-      "loads from your account",
-      "Discovery and connection features",
-      "privacy settings, review status",
-      "review status, and available app access",
     ],
   },
   {
@@ -416,6 +225,168 @@ const forbiddenPatterns = [
   },
 ];
 
+// Redesign rules (docs/design/app-redesign-plan.md, Dec 2026).
+// Rebuilt screens are checked for behaviour, not for exact sentences. When a screen is
+// rebuilt on the src/ui kit, add it here and remove its sentence markers from requiredFiles.
+const redesignKitFiles = [
+  "src/ui/tokens.ts",
+  "src/ui/copy.ts",
+  "src/ui/index.ts",
+  "src/ui/Screen.tsx",
+  "src/ui/Header.tsx",
+  "src/ui/Button.tsx",
+  "src/ui/ActionSheet.tsx",
+  "src/ui/Notice.tsx",
+  "src/ui/SetupStep.tsx",
+  "src/ui/ToggleRow.tsx",
+  "src/ui/Stepper.tsx",
+];
+
+// path -> behaviour markers that must stay in the rebuilt screen
+const redesignedScreens = [
+  {
+    // Rebuilt Dec 7: one profile at a time, Report and Block in the ... menu,
+    // demo mode as a Preview pill, an empty state that points to filters.
+    path: "src/features/matching/screens/DiscoverScreen.tsx",
+    markers: ["REPORT_LABEL", "BLOCK_LABEL", "ActionSheet", "preview={usingSeedProfiles}", "Adjust filters", "ProfileView"],
+  },
+  {
+    path: "src/features/matching/components/ProfileView.tsx",
+    markers: ['from "@/src/ui"', "onMore", "More options for"],
+  },
+  {
+    // Rebuilt Dec 8: the Chats tab merges Liked You and Messages. New matches
+    // sit in a row of photos; conversations are a plain list.
+    path: "src/features/messaging/screens/ChatsScreen.tsx",
+    markers: ["New matches", "preview={usingSeed}", "Go to Discover", "isSeedConversationId", "SEARCH_THRESHOLD"],
+  },
+  {
+    // Rebuilt Dec 8: Report, Block and Unmatch in the ... menu, the safety tip once
+    // in an empty chat, no call buttons (calls are off for the beta).
+    path: "src/features/messaging/screens/ChatScreen.tsx",
+    markers: [
+      "REPORT_LABEL",
+      "BLOCK_LABEL",
+      "UNMATCH_LABEL",
+      "ActionSheet",
+      "SAFETY_TIP",
+      "/(modals)/report-user",
+      "setInputText(messageText)",
+    ],
+    forbiddenMarkers: ["/voice-call", "/video-call"],
+  },
+  // Sign-up in 5 steps (Dec 6). Each step uses SetupStep; guidance paragraphs are gone.
+  {
+    path: "src/features/auth/screens/SignUpScreen.tsx",
+    markers: ["step={1}", "USER_TYPE_OPTIONS", "/(auth)/terms", "/(auth)/privacy", "authValidation.isValidPassword"],
+  },
+  {
+    path: "src/features/auth/screens/VerifyEmailScreen.tsx",
+    markers: ["Check your email", "handleManualCheck", "handleResend", "isBetaDemoModeEnabled()"],
+  },
+  {
+    path: "src/features/auth/screens/VerificationSuccessScreen.tsx",
+    markers: ["ensureUserProfile", "getNextSetupRoute", "Email confirmed"],
+  },
+  {
+    path: "src/features/account/screens/AccountBasicInfoScreen.tsx",
+    markers: ["step={2}", "accountApi.saveBasicInfo", 'locationType: "manual"', "adults 18 and older"],
+  },
+  {
+    path: "src/features/account/screens/AccountProfilePhotosScreen.tsx",
+    markers: ["step={3}", "MIN_PHOTOS = 3", "useProfilePhotos", "/(auth)/account-setup/preferences"],
+  },
+  {
+    path: "src/features/account/screens/PreferencesScreen.tsx",
+    markers: ["step={4}", "GOAL_OPTIONS", "usePreferences", '"dating"'],
+  },
+  {
+    path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
+    markers: ["step={5}", "GET_VERIFIED_TITLE", "You're hidden from others until you're verified.", "verification-upload"],
+  },
+  {
+    // Rebuilt Dec 6: one Get verified card until verified, settings as one list.
+    path: "src/features/profile/screens/ProfileScreen.tsx",
+    markers: ["GET_VERIFIED_TITLE", "GET_VERIFIED_BODY", "isVerified", "ProfileView", "handleLogout", "/(main)/profile-settings/privacy"],
+  },
+  {
+    // Get verified: private review, approval not automatic, a badge is not a safety promise.
+    path: "src/features/account/screens/VerificationUploadScreen.tsx",
+    markers: ["useVerificationUpload", "Only our review team sees these", "once it's approved", "not their intentions"],
+  },
+  {
+    // Settings rebuilt Dec 6: controls kept, intro paragraphs gone.
+    path: "app/(main)/profile-settings/privacy.tsx",
+    markers: ["ToggleRow", "Your profile is hidden", "Account deletion is reviewed", "may contact you before closing the request", "Request Account Deletion", "does not instantly delete"],
+  },
+  {
+    path: "app/(main)/profile-settings/notifications.tsx",
+    markers: ["ToggleRow", "Push notifications", "Email updates"],
+  },
+  {
+    path: "app/(main)/profile-settings/help.tsx",
+    markers: ["Support by email", "PinayMate support is email-first", "not emergency service, live chat, or instant", "Do not send passwords", "contact local emergency services first"],
+  },
+  {
+    // Positioning sentence is legal-sensitive (Sir Robbie, Sir Duane).
+    path: "app/(main)/profile-settings/about.tsx",
+    markers: ["Filipinas and people from abroad get to", "know each other as equals", "not a marriage or introduction agency", "/(auth)/terms", "/(auth)/privacy"],
+  },
+  {
+    // Shared by Profile > Discovery preferences and the Discover filters modal.
+    path: "src/features/profile/screens/DiscoveryPreferencesScreen.tsx",
+    markers: ["Stepper", "Close filters", "RELATIONSHIP_GOAL_OPTIONS", "accountApi.savePreferences", "saveDemoMatchPreferences", "Matches aren't guaranteed."],
+  },
+  {
+    path: "src/features/profile/screens/EditProfileScreen.tsx",
+    markers: ["useUpdateProfile", "pickAndUploadPhoto", "deletePhoto", "MIN_PHOTOS = 3", "saveDemoProfileUpdates"],
+  },
+  {
+    // Terms and privacy rebuilt Dec 7 on the light kit; wording approved by Sir Robbie on Dec 7.
+    path: "app/(auth)/terms.tsx",
+    markers: ["Not a safety guarantee", "not a marriage or introduction agency", "at least 18 years old", "support@pinaymate.com", "/(auth)/privacy"],
+  },
+  {
+    path: "app/(auth)/privacy.tsx",
+    markers: ["Keep sensitive details off chat", "Safety reports", "Data Privacy Act of 2012", "support@pinaymate.com", "/(auth)/terms"],
+  },
+  {
+    // Welcome and sign-in rebuilt Dec 6: one photo, one line, two buttons; demo stays gated.
+    path: "app/(auth)/welcome.tsx",
+    markers: ["/(auth)/signup", "/(auth)/signin", "isBetaDemoModeEnabled()", "/(auth)/terms", "/(auth)/privacy"],
+  },
+  {
+    path: "src/features/auth/screens/SignInScreen.tsx",
+    markers: ["Welcome back", "useSignIn", "Show password", "/(auth)/forgot-password", "/(auth)/signup"],
+  },
+  {
+    // The reply never says whether an account exists for the email.
+    path: "app/(auth)/forgot-password.tsx",
+    markers: ["authApi.requestPasswordReset", "If this email is registered", "authValidation.isValidEmail"],
+  },
+  {
+    path: "app/(auth)/reset-password.tsx",
+    markers: ["authApi.updatePassword", "authApi.signOut", "authValidation.isValidPassword", "reset links can expire"],
+  },
+  {
+    // Report and filters rebuilt Dec 6. Report keeps block-after-report, retry block
+    // without a duplicate report, preview-only receipts, and the honest limits.
+    path: "app/(modals)/report-user.tsx",
+    markers: ["reportSafetyConcern", "blockAfterReport", "Retry block", "isSeedReport", "not an emergency channel", "does not promise an instant moderation action", "No passwords, payment details or ID numbers."],
+  },
+];
+
+const redesignCopyMarkers = [
+  "SAFETY_TIP",
+  "Never send money or share codes",
+  "REPORT_LABEL",
+  "BLOCK_LABEL",
+  "GET_VERIFIED_TITLE",
+];
+
+const internalWordPattern = />[^<{}]*(?:Supabase|seeded|live data|match checks)[^<{}]*</i;
+const gradientPattern = /from\s+["']expo-linear-gradient["']/;
+
 function readRepoFile(relativePath) {
   const absolutePath = join(rootDir, relativePath);
 
@@ -462,6 +433,60 @@ for (const requiredFile of requiredFiles) {
   }
 }
 
+for (const kitFile of redesignKitFiles) {
+  const content = readRepoFile(kitFile);
+  if (content === null) {
+    failures.push(`${kitFile} is missing (redesign UI kit)`);
+    continue;
+  }
+  if (gradientPattern.test(content)) {
+    failures.push(`${kitFile} uses a gradient; the redesign uses flat Banig surfaces`);
+  }
+}
+
+const copyContent = readRepoFile("src/ui/copy.ts") ?? "";
+for (const marker of redesignCopyMarkers) {
+  if (!copyContent.includes(marker)) {
+    failures.push(`src/ui/copy.ts missing safety copy marker: ${marker}`);
+  }
+}
+
+for (const screen of redesignedScreens) {
+  const content = readRepoFile(screen.path);
+  if (content === null) {
+    failures.push(`${screen.path} is missing (redesigned screen)`);
+    continue;
+  }
+  if (!content.includes('from "@/src/ui"')) {
+    failures.push(`${screen.path} must be built from the src/ui kit`);
+  }
+  for (const marker of screen.markers) {
+    if (!content.includes(marker)) {
+      failures.push(`${screen.path} missing behaviour marker: ${marker}`);
+    }
+  }
+  for (const marker of screen.forbiddenMarkers ?? []) {
+    if (content.includes(marker)) {
+      failures.push(`${screen.path} contains removed behaviour: ${marker}`);
+    }
+  }
+  const noticeCount = (content.match(/<Notice/g) ?? []).length;
+  if (noticeCount > 1) {
+    failures.push(`${screen.path} shows ${noticeCount} notices; a screen may show at most one`);
+  }
+  if (internalWordPattern.test(content)) {
+    failures.push(`${screen.path} shows internal words (Supabase, seeded, live data, match checks) to members`);
+  }
+  if (gradientPattern.test(content)) {
+    failures.push(`${screen.path} uses a gradient; the redesign uses flat Banig surfaces`);
+  }
+  for (const forbiddenPattern of forbiddenPatterns) {
+    if (forbiddenPattern.pattern.test(content) && !forbiddenPattern.allowIfPattern?.test(content)) {
+      failures.push(`${screen.path} contains forbidden design claim: ${forbiddenPattern.label}`);
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error("FAIL PM_App product design contract");
   for (const failure of failures) {
@@ -472,5 +497,5 @@ if (failures.length > 0) {
 
 console.log("PASS PM_App product design contract");
 console.log(
-  "Checked auth, verification, discovery, match cards, messaging, report, privacy, launch-state accuracy, and anti-card-spam design standard markers.",
+  "Checked auth, verification, discovery, match cards, messaging, report, privacy, launch-state accuracy, and anti-card-spam design standard markers, plus the redesign kit rules.",
 );

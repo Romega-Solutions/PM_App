@@ -51,6 +51,22 @@ export const colors = {
     black: '#000000',
   },
   
+  // Banig (website brand, Nov 2026): the same tokens as PM_Web src/styles/banig.css
+  banig: {
+    paper: '#FFF7FB',
+    petal: '#FBEEF5',
+    plum: '#340839',      // App background, same as the website's dark bands
+    plumRaised: '#401745', // Cards and sheets on plum (plum + 6% white)
+    mauve: '#6B4A6E',
+    rosas: '#B31460',
+    rosasDeep: '#8E1050',
+    brand: '#EF3E78',
+    weaveViolet: '#8D69F6',
+    buri: '#ECD6AE',
+    blush: '#F6D0F1',
+    line: '#EAD7E4',
+  },
+
   // Status colors
   success: {
     100: '#E7F6EF',
@@ -62,6 +78,7 @@ export const colors = {
   },
   error: {
     100: '#FDE8EC',
+    300: '#FF8FA8', // Error text on plum (7.8:1)
     600: '#D52C4D',
   },
 } as const;
@@ -71,6 +88,7 @@ export const semanticColors = {
   primary: colors.amihan[500],
   primaryLight: colors.amihan[100],
   primaryDark: colors.amihan[700],
+  primaryText: colors.amihan[400], // Rose text on plum and cards (at least 6.6:1)
   
   secondary: colors.dalisay[500],
   secondaryLight: colors.dalisay[100],
@@ -78,12 +96,13 @@ export const semanticColors = {
   
   accent: colors.luna[500],
   
-  background: '#0F0814',
-  surface: '#1A0F1F',
+  background: '#340839', // Banig plum
+  surface: '#401745', // Banig plum raised
   text: colors.neutral.white,
   textSecondary: 'rgba(255,255,255,0.78)',
   
   success: colors.success[600],
   warning: colors.warning[600],
   error: colors.error[600],
+  errorText: colors.error[300],
 } as const;
