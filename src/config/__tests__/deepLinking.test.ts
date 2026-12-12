@@ -1,6 +1,7 @@
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { ensureUserProfile } from "@/src/features/profile/api/ensureUserProfile";
+import { completeSocialAuthCallback } from "@/src/features/auth/api/socialAuth";
 import { setupDeepLinking } from "../deepLinking";
 import { supabase } from "../supabase";
 
@@ -17,6 +18,10 @@ jest.mock("expo-router", () => ({
 
 jest.mock("@/src/features/profile/api/ensureUserProfile", () => ({
   ensureUserProfile: jest.fn(),
+}));
+
+jest.mock("@/src/features/auth/api/socialAuth", () => ({
+  completeSocialAuthCallback: jest.fn(),
 }));
 
 jest.mock("../supabase", () => ({
@@ -72,6 +77,18 @@ describe("setupDeepLinking", () => {
     );
     expect(ensureUserProfile).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith("/(auth)/reset-password");
+  });
+
+  it("delegates social OAuth callbacks to the social onboarding flow", async () => {
+    const url = "pinaymate://social-auth-callback?code=social-code";
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue(url);
+    (completeSocialAuthCallback as jest.Mock).mockResolvedValue(undefined);
+
+    setupDeepLinking();
+    await flushDeepLinkWork();
+
+    expect(completeSocialAuthCallback).toHaveBeenCalledWith(url);
+    expect(supabase.auth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it("routes PKCE signup verification links through profile readiness", async () => {
