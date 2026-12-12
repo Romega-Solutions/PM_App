@@ -79,9 +79,9 @@ const requiredFiles = [
   {
     path: "src/features/messaging/hooks/useMessages.ts",
     markers: [
-      "getMessagesByConversationId",
+      "getMessagesAfterConversation",
       "if (!userId || (!conversationId && !recipientId)) return",
-      "await getMessagesByConversationId(conversationId, 100)",
+      "await getMessagesAfterConversation(conversationId)",
       "markConversationAsRead",
     ],
   },

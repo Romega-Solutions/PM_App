@@ -18,13 +18,14 @@ import {
 import type { DemoPreviewUserType } from "@/src/features/auth/demoMode";
 import {
     getMessages,
-    getMessagesByConversationId,
+    getMessagesAfterConversation,
     markConversationAsRead,
     sendImageMessage,
     sendTextMessage,
 } from "../api/messages.api";
 import type { Message } from "../types/messaging.types";
 import { useMessageStore } from "@/src/stores/messageStore";
+import { mergeMessagesChronologically } from "../utils/mergeMessages";
 
 interface UseMessagesOptions {
   conversationId?: string;
@@ -43,6 +44,7 @@ interface UseMessagesReturn {
   markAsRead: () => Promise<void>;
   markMessageIdsAsReadLocal: (messageIds: string[]) => void;
   refresh: () => Promise<void>;
+  catchUp: () => Promise<void>;
   addMessage: (message: Message) => void;
 }
 
@@ -130,7 +132,7 @@ export function useMessages({
 
     try {
       const { data, error: fetchError } = conversationId
-        ? await getMessagesByConversationId(conversationId, 100)
+        ? await getMessagesAfterConversation(conversationId)
         : await getMessages(
             userId,
             recipientId,
@@ -142,7 +144,12 @@ export function useMessages({
       const newMessages = data || [];
 
       if (conversationId) {
-        setMessagesToStore(conversationId, newMessages);
+        const currentMessages =
+          useMessageStore.getState().messagesByConversation[conversationId] || [];
+        setMessagesToStore(
+          conversationId,
+          mergeMessagesChronologically(currentMessages, newMessages),
+        );
       } else {
         setLocalFallbackMessages(newMessages);
       }
@@ -343,6 +350,27 @@ export function useMessages({
     await loadMessages();
   }, [loadMessages]);
 
+  const catchUp = useCallback(async () => {
+    if (!conversationId || isSeedConversation) return;
+
+    const currentMessages =
+      useMessageStore.getState().messagesByConversation[conversationId] || [];
+    const newestCreatedAt = currentMessages.at(-1)?.created_at;
+    const { data, error: catchUpError } = await getMessagesAfterConversation(
+      conversationId,
+      newestCreatedAt,
+    );
+
+    if (catchUpError) {
+      setError(catchUpError);
+      return;
+    }
+
+    for (const message of data ?? []) {
+      addMessageToStore(conversationId, message);
+    }
+  }, [addMessageToStore, conversationId, isSeedConversation]);
+
   /**
    * Auto-load messages on mount
    */
@@ -361,6 +389,7 @@ export function useMessages({
     markAsRead,
     markMessageIdsAsReadLocal,
     refresh,
+    catchUp,
     addMessage,
   };
 }

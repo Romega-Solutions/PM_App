@@ -157,6 +157,7 @@ export default function ChatScreen() {
     sendImage: sendImageToDb,
     markAsRead,
     refresh,
+    catchUp,
     addMessage,
   } = useMessages({
     conversationId: activeConversationId,
@@ -179,15 +180,25 @@ export default function ChatScreen() {
 
   const { uploadImage, uploading, error: uploadError, reset: resetUpload } = useMessageUpload();
 
-  const { sendTyping } = useChatRealtime({
-    conversationId: isDemoChat ? undefined : activeConversationId,
-    userId: messagingUserId,
-    recipientId: recipientId || "",
-    onNewMessage: (message) => {
+  const handleRealtimeMessage = useCallback(
+    (message: MessageType) => {
       addMessage(message);
       flatListRef.current?.scrollToEnd({ animated: true });
     },
-    onTyping: (typing) => setIsTyping(typing),
+    [addMessage],
+  );
+  const handleRealtimeTyping = useCallback((typing: boolean) => {
+    setIsTyping(typing);
+  }, []);
+
+  // Setup realtime subscriptions
+  const { sendTyping, isReconnecting } = useChatRealtime({
+    conversationId: isDemoChat ? undefined : activeConversationId,
+    userId: messagingUserId,
+    recipientId: recipientId || "",
+    onNewMessage: handleRealtimeMessage,
+    onCatchUp: catchUp,
+    onTyping: handleRealtimeTyping,
   });
 
   useEffect(() => {
@@ -464,7 +475,10 @@ export default function ChatScreen() {
     );
   }
 
-  const notice = safetyError || sendError || (uploading ? "Sending photo..." : mediaError);
+  const reconnecting = !isDemoChat && isReconnecting;
+  const errorNotice = safetyError || sendError || (uploading ? "Sending photo..." : mediaError);
+  // One notice at a time: errors first, then the realtime reconnect state (main #38).
+  const notice = errorNotice || (reconnecting ? "Reconnecting… new messages will appear in a moment." : null);
   const canSend = inputText.trim().length > 0 && !isSafetyActionPending;
 
   return (
@@ -499,7 +513,7 @@ export default function ChatScreen() {
             <Notice
               text={notice}
               onDismiss={
-                uploading
+                uploading || !errorNotice
                   ? undefined
                   : () => {
                       setSafetyError(null);
