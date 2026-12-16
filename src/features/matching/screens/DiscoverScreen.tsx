@@ -107,7 +107,7 @@ function normalizeRelationshipGoal(goal?: string): string {
     .trim();
   if (!normalized || normalized === "any") return "";
   if (normalized.includes("friend")) return "friendship";
-  if (normalized.includes("marriage")) return "marriage";
+  if (normalized.includes("marriage")) return "long-term";
   if (normalized.includes("serious") || normalized.includes("long")) {
     return "long-term";
   }

@@ -55,7 +55,7 @@ describe("formatRelationshipGoal", () => {
     ["dating", "A genuine connection"],
     ["long-term", "Long-term relationship"],
     ["long_term", "Long-term relationship"],
-    ["marriage", "Marriage"],
+    ["marriage", "Long-term relationship"],
     ["friendship", "Friendship first"],
   ])("shows %s as %s", (stored, label) => {
     expect(formatRelationshipGoal(stored)).toBe(label);

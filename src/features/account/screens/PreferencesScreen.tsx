@@ -16,7 +16,6 @@ const MAX_AGE = 70;
 // Values match the database CHECK on relationship_goal.
 const GOAL_OPTIONS = [
   { label: "Long-term relationship", value: "long-term" },
-  { label: "Marriage", value: "marriage" },
   { label: "A genuine connection", value: "dating" },
   { label: "Friendship first", value: "friendship" },
 ];

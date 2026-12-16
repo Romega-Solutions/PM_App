@@ -54,20 +54,14 @@ export const calculateMatchScore = (
   let score = 0;
 
   // 1. RELATIONSHIP GOAL MATCH (25 points max)
-  if (currentUser.relationship_goal && candidate.relationship_goal) {
-    if (currentUser.relationship_goal === candidate.relationship_goal) {
+  // "Marriage" is no longer offered; older stored values count as long-term.
+  const goalOf = (goal?: string | null) => (goal === "marriage" ? "long-term" : goal);
+  const userGoal = goalOf(currentUser.relationship_goal);
+  const candidateGoal = goalOf(candidate.relationship_goal);
+  if (userGoal && candidateGoal) {
+    if (userGoal === candidateGoal) {
       score += 25; // Perfect match
-    } else if (
-      (currentUser.relationship_goal === "long-term" &&
-        candidate.relationship_goal === "marriage") ||
-      (currentUser.relationship_goal === "marriage" &&
-        candidate.relationship_goal === "long-term")
-    ) {
-      score += 20; // Compatible serious intentions
-    } else if (
-      currentUser.relationship_goal === "dating" ||
-      candidate.relationship_goal === "dating"
-    ) {
+    } else if (userGoal === "dating" || candidateGoal === "dating") {
       score += 10; // Open to different levels
     }
   }
