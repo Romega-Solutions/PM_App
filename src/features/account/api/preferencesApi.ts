@@ -14,7 +14,6 @@ const MAX_DISTANCE_KM = 500;
 const RELATIONSHIP_GOALS = new Set([
   "dating",
   "long-term",
-  "marriage",
   "friendship",
 ]);
 
@@ -40,7 +39,8 @@ function normalizeRelationshipGoal(value: string): string | null {
     .replace(/\s+/g, " ");
 
   if (!normalized) return null;
-  if (normalized.includes("marriage")) return "marriage";
+  // "Marriage" is no longer offered; older values save as long-term.
+  if (normalized.includes("marriage")) return "long-term";
   if (normalized.includes("friend")) return "friendship";
   if (normalized.includes("long") || normalized.includes("serious")) {
     return "long-term";
@@ -48,6 +48,8 @@ function normalizeRelationshipGoal(value: string): string | null {
   if (
     normalized.includes("dating") ||
     normalized.includes("casual") ||
+    normalized.includes("genuine") ||
+    normalized.includes("connection") ||
     normalized.includes("not sure") ||
     normalized.includes("still deciding")
   ) {

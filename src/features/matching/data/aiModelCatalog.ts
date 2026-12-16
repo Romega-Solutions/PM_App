@@ -2,7 +2,6 @@ import type { ImageSourcePropType } from "react-native";
 
 export type SeedAiModelId =
   | "model-01-corporate"
-  | "model-02-beach"
   | "model-03-evening"
   | "model-04-business"
   | "model-05-creative"
@@ -68,31 +67,6 @@ export const SEED_AI_MODELS: Record<SeedAiModelId, SeedAiModelCatalogEntry> = {
         label: "Cafe white blouse portrait",
         filename: "pose-05-cafe-white-blouse.webp",
         image: require("@/assets/images/ai-models/model-01-corporate/pose-05-cafe-white-blouse.webp"),
-      },
-    ],
-  },
-  "model-02-beach": {
-    id: "model-02-beach",
-    folder: "assets/images/ai-models/model-02-beach",
-    label: "Beach lifestyle",
-    biography:
-      "A relaxed beach and island lifestyle visual set for outdoor, travel, and coastal demo profile scenes.",
-    personality:
-      "Relaxed, sunny, curious, and playful. Best for light but respectful conversations about travel, weekends, and local food.",
-    conversationStyle:
-      "Warm, casual, and easygoing while keeping boundaries clear.",
-    poses: [
-      {
-        id: "pose-01-sunlit-shore",
-        label: "Sunlit shore pose",
-        filename: "pose-01-sunlit-shore.webp",
-        image: require("@/assets/images/ai-models/model-02-beach/pose-01-sunlit-shore.webp"),
-      },
-      {
-        id: "pose-02-beach-recline",
-        label: "Beach recline pose",
-        filename: "pose-02-beach-recline.webp",
-        image: require("@/assets/images/ai-models/model-02-beach/pose-02-beach-recline.webp"),
       },
     ],
   },

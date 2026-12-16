@@ -1,262 +1,225 @@
 /**
- * EditProfileScreen
- * 
- * Main screen for editing user profile information and photos.
- * Uses feature hooks for data fetching and updates.
- * 
- * Features:
- * - Edit profile photo
- * - Update personal information (name, occupation, education, location)
- * - Real-time upload progress
- * - Form validation
- * - Auto-save on back navigation
- * 
- * Architecture:
- * - Uses ProfilePhotoSection, ProfileEditForm components
- * - Integrates with profile hooks (useProfile, useUpdateProfile, useUploadPhoto)
- * - Clean separation of concerns
+ * Edit profile (redesign, Dec 2026): photos, then a few fields, then Save.
+ * Data hooks are unchanged (useProfile, useUpdateProfile, useUploadPhoto).
  */
-
 import { useProfile } from "@/src/features/profile/hooks/userProfile";
 import { useUpdateProfile } from "@/src/features/profile/hooks/useUpdateProfile";
 import { useUploadPhoto } from "@/src/features/profile/hooks/useUploadPhoto";
 import { useAuthStore } from "@/src/stores/authStore";
-import { LinearGradient } from "expo-linear-gradient";
+import { AppText, Button, Header, IconButton, Notice, Screen, TextField, color, radius, space } from "@/src/ui";
 import { useRouter } from "expo-router";
+import { ImagePlus, X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  View,
-} from "react-native";
-import { makeStyles } from "../../../theme/makeStyles";
-import { useAppTheme } from "../../../theme/ThemeContext";
-import { EditProfileHeader } from "../components/EditProfileHeader";
-import { ProfileEditForm } from "../components/ProfileEditForm";
-import { ProfilePhotoSection } from "../components/ProfilePhotoSection";
-import {
-  DEMO_PROFILE_PHOTO_URI,
-  getDemoProfileApiData,
-  saveDemoProfilePhotos,
-  saveDemoProfileUpdates,
-} from "../data/demoProfileStore";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { getDemoProfileApiData, saveDemoProfileUpdates } from "../data/demoProfileStore";
 
-const BRAND_BG = "#0F0814";
+const MAX_PHOTOS = 6;
+const MIN_PHOTOS = 3; // the profile-completion trigger counts 3
 
 export default function EditProfileScreen() {
-  const styles = useStyles();
-  const theme = useAppTheme();
   const router = useRouter();
   const isDemoMode = useAuthStore((state) => state.isDemoMode);
 
-  // Use custom hooks
   const { profile, loading, refresh } = useProfile(!isDemoMode);
-  const { updateProfile, updating } = useUpdateProfile();
-  const {
-    pickAndUploadPhoto,
-    uploading: uploadingPhoto,
-    progress,
-  } = useUploadPhoto();
+  const { updateProfile, updating, error: updateError } = useUpdateProfile();
+  const { pickAndUploadPhoto, deletePhoto, uploading, error: photoError } = useUploadPhoto();
 
-  // Form state
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [city, setCity] = useState("");
   const [occupation, setOccupation] = useState("");
   const [education, setEducation] = useState("");
-  const [location, setLocation] = useState("");
-  const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [allPhotos, setAllPhotos] = useState<string[]>([]);
+  const [nationality, setNationality] = useState("");
+  const [fromAbroad, setFromAbroad] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
-  // Load profile data into form
   useEffect(() => {
-    if (isDemoMode) {
-      const demoProfile = getDemoProfileApiData();
-
-      setFirstName(demoProfile.first_name || "");
-      setLastName(demoProfile.last_name || "");
-      setOccupation(demoProfile.occupation || "");
-      setEducation(demoProfile.education || "");
-      setLocation(demoProfile.location_name || "");
-
-      const photosArray = demoProfile.photos || [];
-      setAllPhotos(photosArray);
-      setProfileImage(photosArray.length > 0 ? photosArray[0] : null);
-      return;
-    }
-
-    if (profile) {
-      setFirstName(profile.first_name || "");
-      setLastName(profile.last_name || "");
-      setOccupation(profile.occupation || "");
-      setEducation(profile.education || "");
-      setLocation(profile.location_name || "");
-
-      const photosArray = profile.photos || [];
-      setAllPhotos(photosArray);
-      setProfileImage(photosArray.length > 0 ? photosArray[0] : null);
-    }
+    const source = isDemoMode ? getDemoProfileApiData() : profile;
+    if (!source) return;
+    setFirstName(source.first_name || "");
+    setLastName(source.last_name || "");
+    setCity(source.location_name || "");
+    setOccupation(source.occupation || "");
+    setEducation(source.education || "");
+    setNationality(source.nationality || "");
+    setFromAbroad(source.user_type === "foreigner");
+    setPhotos(source.photos || []);
   }, [isDemoMode, profile]);
 
-  const handleChangePhoto = async () => {
-    if (isDemoMode) {
-      const updatedPhotos = [
-        DEMO_PROFILE_PHOTO_URI,
-        ...allPhotos.filter((photo) => photo !== DEMO_PROFILE_PHOTO_URI),
-      ].slice(0, 6);
+  // Settings pages open only from Profile, so Back always returns there.
+  const back = () => router.navigate("/profile");
 
-      saveDemoProfilePhotos(updatedPhotos);
-      setProfileImage(DEMO_PROFILE_PHOTO_URI);
-      setAllPhotos(updatedPhotos);
-      Alert.alert(
-        "Success",
-        "Demo photo added locally. Live uploads still save to storage when demo mode is off.",
-      );
+  const addPhoto = async () => {
+    setError(null);
+    const result = await pickAndUploadPhoto(photos);
+    if (result.success && result.url) {
+      setPhotos((current) => [result.url!, ...current.filter((uri) => uri !== result.url)].slice(0, MAX_PHOTOS));
+      if (!isDemoMode) refresh();
+    }
+  };
+
+  const removePhoto = async (uri: string) => {
+    setError(null);
+    if (photos.length <= MIN_PHOTOS) {
+      setError(`Keep at least ${MIN_PHOTOS} photos. Add a new one first.`);
       return;
     }
-
-    const result = await pickAndUploadPhoto(allPhotos);
-
-    if (result.success && result.url) {
-      setProfileImage(result.url);
-      setAllPhotos([result.url, ...allPhotos]);
-      Alert.alert(
-        "Success",
-        isDemoMode
-          ? "Demo photo added locally. Live uploads still save to storage when demo mode is off."
-          : "Photo uploaded successfully!",
-      );
-
-      if (!isDemoMode) {
-        // Refresh profile to get updated data
-        refresh();
-      }
+    const removed = await deletePhoto(uri, photos);
+    if (removed) {
+      setPhotos((current) => current.filter((photo) => photo !== uri));
+      if (!isDemoMode) refresh();
     }
   };
 
   const handleSave = async () => {
-    if (isDemoMode) {
-      saveDemoProfileUpdates({
-        first_name: firstName,
-        last_name: lastName,
-        occupation,
-        education,
-        location_name: location,
-      });
-
-      Alert.alert(
-        "Success",
-        "Demo profile changes saved locally for this preview.",
-      );
-      router.replace("/profile");
+    setError(null);
+    if (!firstName.trim()) {
+      setError("Add your first name.");
+      return;
+    }
+    const trimmedNationality = nationality.replace(/\s+/g, " ").trim();
+    if (fromAbroad && (trimmedNationality.length < 2 || trimmedNationality.length > 60)) {
+      setError("Add your nationality, for example American.");
       return;
     }
 
-    const success = await updateProfile({
-      first_name: firstName,
-      last_name: lastName,
-      occupation: occupation,
-      education: education,
-      location_name: location,
-    });
+    const changes = {
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      occupation: occupation.trim(),
+      education: education.trim(),
+      location_name: city.trim(),
+      ...(fromAbroad ? { nationality: trimmedNationality } : {}),
+    };
 
-    if (success) {
-      Alert.alert(
-        "Success",
-        isDemoMode
-          ? "Demo profile changes saved locally for this preview."
-          : "Profile updated successfully!",
-      );
-      router.replace("/profile");
-    } else {
-      Alert.alert("Error", "Failed to update profile");
+    if (isDemoMode) {
+      saveDemoProfileUpdates(changes);
+      back();
+      return;
     }
+
+    if (await updateProfile(changes)) back();
   };
 
-  const handleBack = () => {
-    router.replace("/profile");
-  };
+  const header = <Header title="Edit profile" onBack={back} />;
 
-  if (loading) {
+  if (loading && !isDemoMode) {
     return (
-      <View style={[styles.root, styles.centered]}>
-        <StatusBar barStyle="light-content" backgroundColor={BRAND_BG} />
-        <LinearGradient
-          colors={[
-          theme.semanticColors.background,
-          theme.colors.dalisay[900],
-          theme.colors.dalisay[900],
-          theme.semanticColors.background,
-        ]}
-          locations={[0, 0.3, 0.7, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <ActivityIndicator size="large" color={theme.semanticColors.primary} />
-      </View>
+      <Screen header={header}>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={color.accent} accessibilityLabel="Loading your profile" />
+        </View>
+      </Screen>
     );
   }
 
+  const shownError = error ?? photoError ?? updateError;
+  const slots = Array.from({ length: MAX_PHOTOS }, (_, index) => photos[index] ?? null);
+
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={BRAND_BG} />
+    <Screen
+      scroll
+      edges={["top", "bottom"]}
+      header={header}
+      footer={
+        <Button label="Save" onPress={handleSave} loading={updating} disabled={updating || uploading} fullWidth />
+      }
+    >
+      <View style={styles.grid}>
+        {slots.map((uri, index) =>
+          uri ? (
+            <View key={uri} style={styles.slot}>
+              <Image source={{ uri }} style={styles.photo} accessibilityLabel={`Your photo ${index + 1}`} />
+              <IconButton
+                filled
+                label={`Remove photo ${index + 1}`}
+                icon={<X size={18} color={color.onInverse} />}
+                onPress={() => removePhoto(uri)}
+                style={styles.remove}
+              />
+              {index === 0 ? (
+                <View style={styles.mainTag}>
+                  <AppText variant="caption">Main</AppText>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Pressable
+              key={`empty-${index}`}
+              onPress={addPhoto}
+              disabled={uploading}
+              accessibilityRole="button"
+              accessibilityLabel="Add a photo"
+              style={({ pressed }) => [styles.slot, styles.empty, pressed && styles.emptyPressed]}
+            >
+              {uploading && index === photos.length ? (
+                <ActivityIndicator color={color.accent} accessibilityLabel="Uploading photo" />
+              ) : (
+                <ImagePlus size={24} color={color.textSecondary} />
+              )}
+            </Pressable>
+          ),
+        )}
+      </View>
 
-      <LinearGradient
-        colors={[
-          theme.semanticColors.background,
-          theme.colors.dalisay[900],
-          theme.colors.dalisay[900],
-          theme.semanticColors.background,
-        ]}
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {shownError ? (
+        <View style={styles.notice}>
+          <Notice text={shownError} />
+        </View>
+      ) : null}
 
-      <EditProfileHeader
-        onBack={handleBack}
-        onSave={handleSave}
-        isSaving={updating || uploadingPhoto}
-      />
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <ProfilePhotoSection
-          photoUri={profileImage}
-          isUploading={uploadingPhoto}
-          uploadProgress={progress}
-          onChangePhoto={handleChangePhoto}
-        />
-
-        <ProfileEditForm
-          firstName={firstName}
-          lastName={lastName}
-          occupation={occupation}
-          education={education}
-          location={location}
-          onFirstNameChange={setFirstName}
-          onLastNameChange={setLastName}
-          onOccupationChange={setOccupation}
-          onEducationChange={setEducation}
-          onLocationChange={setLocation}
-        />
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
-    </View>
+      <View style={styles.fields}>
+        <TextField label="First name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
+        <TextField label="Last name" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
+        <TextField label="City" value={city} onChangeText={setCity} autoCapitalize="words" />
+        {fromAbroad ? (
+          <TextField
+            label="Nationality"
+            placeholder="e.g. American"
+            value={nationality}
+            onChangeText={setNationality}
+            autoCapitalize="words"
+            maxLength={60}
+          />
+        ) : null}
+        <TextField label="Work" value={occupation} onChangeText={setOccupation} />
+        <TextField label="Education" value={education} onChangeText={setEducation} />
+      </View>
+    </Screen>
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    flex: 1,
-    backgroundColor: theme.semanticColors.background,
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
+  slot: {
+    width: "31.5%",
+    aspectRatio: 4 / 5,
+    borderRadius: radius.md,
+    overflow: "hidden",
+    backgroundColor: color.surfaceHigh,
   },
-  centered: {
-    justifyContent: "center",
+  photo: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
+  remove: { position: "absolute", top: 2, right: 2 },
+  mainTag: {
+    position: "absolute",
+    left: space.xs,
+    bottom: space.xs,
+    backgroundColor: color.highlight,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
+  empty: {
     alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: color.lineStrong,
+    backgroundColor: color.surface,
   },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-}));
+  emptyPressed: { backgroundColor: color.surfaceHigh },
+  notice: { marginTop: space.lg },
+  fields: { gap: space.lg, marginTop: space.xl },
+});

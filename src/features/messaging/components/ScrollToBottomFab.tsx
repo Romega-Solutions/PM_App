@@ -2,8 +2,7 @@ import { ChevronDown } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet, TouchableOpacity } from "react-native";
 
-const ACCENT_PURPLE = "#8D69F6";
-const WHITE = "#FFFFFF";
+import { color, radius, size } from "@/src/ui";
 
 interface ScrollToBottomFabProps {
   onPress: () => void;
@@ -21,10 +20,10 @@ export const ScrollToBottomFab: React.FC<ScrollToBottomFabProps> = ({
       style={styles.fab}
       onPress={onPress}
       activeOpacity={0.8}
-      accessibilityLabel="Scroll to bottom"
+      accessibilityLabel="Jump to latest message"
       accessibilityRole="button"
     >
-      <ChevronDown size={20} color={WHITE} strokeWidth={2.5} />
+      <ChevronDown size={22} color={color.text} strokeWidth={2.5} />
     </TouchableOpacity>
   );
 };
@@ -33,24 +32,24 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: 16,
-    bottom: 90,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: ACCENT_PURPLE,
+    bottom: 16,
+    width: size.touch,
+    height: size.touch,
+    borderRadius: radius.pill,
+    backgroundColor: color.surface,
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(141, 105, 246, 0.4)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.lineStrong,
     ...Platform.select({
       ios: {
-        shadowColor: "#000",
+        shadowColor: color.text,
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
+        shadowOpacity: 0.12,
         shadowRadius: 8,
       },
       android: {
-        elevation: 6,
+        elevation: 3,
       },
     }),
   },

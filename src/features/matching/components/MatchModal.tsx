@@ -108,7 +108,7 @@ export const MatchModal: React.FC<MatchModalProps> = ({
       >
         <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={["rgba(15, 8, 20, 0.6)", "rgba(45, 27, 53, 0.7)"]}
+          colors={["rgba(52, 8, 57, 0.6)", "rgba(45, 27, 53, 0.7)"]}
           style={StyleSheet.absoluteFill}
         />
 
@@ -242,7 +242,7 @@ const useStyles = makeStyles((theme) => ({
   matchTitle: {
     fontSize: 42,
     fontFamily: "Lora-Bold",
-    color: theme.semanticColors.primary,
+    color: theme.semanticColors.primaryText,
     letterSpacing: 1,
   },
   matchSubtitle: {
