@@ -1,7 +1,9 @@
 import React from "react";
-// @ts-expect-error This repository does not install @types/react-test-renderer.
 import TestRenderer, { act } from "react-test-renderer";
 import LocationScreen from "../LocationScreen";
+
+const TEXT_HOST = "Text" as React.ElementType;
+const TEXT_INPUT_HOST = "TextInput" as React.ElementType;
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -159,13 +161,13 @@ function renderScreen() {
 
 function visibleText(tree: TestRenderer.ReactTestRenderer) {
   return tree.root
-    .findAllByType("Text")
+    .findAllByType(TEXT_HOST)
     .map((element: any) => String(element.props.children ?? ""));
 }
 
 describe("LocationScreen", () => {
   beforeEach(() => {
-    mockCurrentLocationEnabled = false;
+    mockCurrentLocationEnabled = true;
     mockHookDemoMode = false;
     mockScreenDemoMode = false;
     mockUserType = "filipina";
@@ -186,7 +188,7 @@ describe("LocationScreen", () => {
     { demo: true, userType: "filipina" },
     { demo: true, userType: "foreigner" },
   ])(
-    "shows only city selection and blocks empty Continue ($userType, demo=$demo)",
+    "keeps GPS opt-in and blocks empty Continue ($userType, demo=$demo)",
     ({ demo, userType }) => {
       mockHookDemoMode = demo;
       mockScreenDemoMode = demo;
@@ -194,12 +196,10 @@ describe("LocationScreen", () => {
       const tree = renderScreen();
       const text = visibleText(tree).join(" ");
 
-      expect(tree.root.findAllByProps({ testID: "location-Use Current Location" })).toHaveLength(0);
-      expect(text).not.toContain("or search for a city");
-      expect(text.toLowerCase()).not.toContain("permission");
-      expect(text.toLowerCase()).not.toContain("gps");
-      expect(text).toContain("Choose your city to continue.");
-      expect(text).toContain("Search for your city below. If it is not listed, you can enter it manually.");
+      expect(tree.root.findByProps({ testID: "location-Use Current Location" })).toBeTruthy();
+      expect(text).toContain("or search for a city");
+      expect(text).toContain("Choose a city or use your device location to continue.");
+      expect(text).toContain("Optional: your location is rounded to an approximate area before use.");
       expect(tree.root.findByProps({ testID: "continue" }).props.disabled).toBe(true);
       expect(mockPermission).not.toHaveBeenCalled();
       expect(mockPosition).not.toHaveBeenCalled();
@@ -209,7 +209,7 @@ describe("LocationScreen", () => {
   it("saves curated manual city on Continue and keeps userType in navigation", async () => {
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Manila");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Manila");
     });
     await act(async () => {
       tree.root.findByProps({ testID: "curated-Manila, Philippines" }).props.onPress();
@@ -222,7 +222,7 @@ describe("LocationScreen", () => {
       expect.objectContaining({
         locationType: "manual",
         locationName: "Manila, Philippines",
-        coordinates: { lat: 14.5995, lng: 120.9842 },
+        coordinates: { lat: 14.595, lng: 120.99 },
       }),
     );
     expect(mockPush).toHaveBeenCalledWith({
@@ -235,7 +235,7 @@ describe("LocationScreen", () => {
   it("saves an unlisted city without coordinates and says it is selected, not saved", async () => {
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Paris");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Paris");
     });
     await act(async () => {
       tree.root.findByProps({ testID: 'location-Use "Paris"' }).props.onPress();
@@ -261,7 +261,7 @@ describe("LocationScreen", () => {
     expect(tree.root.findByProps({ testID: "continue" }).props.disabled).toBe(true);
 
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("P");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("P");
     });
 
     expect(tree.root.findAllByProps({ testID: 'location-Use "P"' })).toHaveLength(0);
@@ -272,7 +272,7 @@ describe("LocationScreen", () => {
     mockSaveLocation.mockRejectedValueOnce(new Error("Please try again."));
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Paris");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Paris");
     });
     await act(async () => {
       tree.root.findByProps({ testID: 'location-Use "Paris"' }).props.onPress();
@@ -292,7 +292,7 @@ describe("LocationScreen", () => {
     mockScreenDemoMode = true;
     const tree = renderScreen();
     await act(async () => {
-      tree.root.findByType("TextInput").props.onChangeText("Cebu");
+      tree.root.findByType(TEXT_INPUT_HOST).props.onChangeText("Cebu");
     });
     await act(async () => {
       tree.root.findByProps({ testID: "curated-Cebu City, Philippines" }).props.onPress();
@@ -309,8 +309,7 @@ describe("LocationScreen", () => {
     expect(mockPermission).not.toHaveBeenCalled();
   });
 
-  it("restores the GPS row and invokes the guarded hook only when enabled", async () => {
-    mockCurrentLocationEnabled = true;
+  it("invokes device location only after the optional GPS row is pressed", async () => {
     const tree = renderScreen();
 
     expect(tree.root.findByProps({ testID: "location-Use Current Location" })).toBeTruthy();
@@ -319,6 +318,17 @@ describe("LocationScreen", () => {
       await tree.root.findByProps({ testID: "location-Use Current Location" }).props.onPress();
     });
     expect(mockPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it("can still hide the GPS row with the reversible switch", () => {
+    mockCurrentLocationEnabled = false;
+    const tree = renderScreen();
+
+    expect(
+      tree.root.findAllByProps({ testID: "location-Use Current Location" }),
+    ).toHaveLength(0);
+    expect(visibleText(tree).join(" ")).toContain("Choose your city to continue.");
+    expect(mockPermission).not.toHaveBeenCalled();
   });
 
   it("redirects invalid userType to sign-in", () => {
