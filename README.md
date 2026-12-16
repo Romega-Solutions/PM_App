@@ -6,14 +6,17 @@
 
 ## Prerequisites
 
-- Node.js 20.19.4 or later
+- Node.js 22.13.0 or later (required by Expo SDK 57)
 - npm package manager
 - Git
-- A phone with an Expo Go version compatible with Expo SDK 54,
+- An installed PinayMate SDK 57 development build on a phone,
   or an Android emulator / iOS simulator
-  - Android emulator: Android Studio
-  - iOS simulator: macOS with Xcode
-- Supabase development project URL and anon key provided by the team
+  - Android builds: Android Studio with Android SDK 36 (compile/target API 36)
+  - iOS builds: macOS with Xcode 26.4 or later; the minimum supported iOS version is 16.4
+- The team's approved Supabase development/test project URL and anon key
+
+PinayMate uses native modules, so Expo Go is not a supported test client. Use the
+development build installed for this repository.
 
 Copy `.env.example` to `.env` and add the Supabase values
 provided by the team. Do not commit `.env` to version control.
@@ -21,16 +24,22 @@ provided by the team. Do not commit `.env` to version control.
 ## 🚀 Quick Start
 
 ```bash
-# Install dependencies
-npm install
+# Install the versions pinned in the lockfile
+npm ci
 
-# Start dev server
-npm start
-
-# Run on devices
+# First native build/install for each platform, or after changing native
+# dependencies, config plugins, permissions, or other native project settings
 npm run ios
 npm run android
+
+# Start Metro for an already-installed development build
+npx expo start --dev-client
 ```
+
+The existing EAS development profile can also produce an internal development
+build when the team provides an authorized build path. JavaScript-only edits
+normally need a Metro reload; changes to native dependencies or configuration
+require rebuilding and reinstalling the development app.
 
 ---
 
@@ -48,12 +57,15 @@ Fill in the real Supabase values locally. `EXPO_PUBLIC_OCR_ENDPOINT` is optional
 
 ### Native Permissions
 
-- Current location uses `expo-location` foreground permission, device coordinates, and reverse geocoding.
-- The location permission copy is configured in `app.json`; rebuild the native app after changing it.
+- Account setup defaults to manual city selection. `Use Current Location` is an optional action controlled by `ACCOUNT_SETUP_CURRENT_LOCATION_ENABLED`; location permission is requested only after the user selects it.
+- Device and curated-city coordinates are snapped on-device to a `0.015°` privacy grid before reverse geocoding, React state, or saving. The grid is about 1.67 km north-south, about 1.61 km east-west in Manila, and about 1.24-1.42 km east-west across California. Only this rounded point is sent to `profiles.location_coordinates`.
+- The native location permission copy remains configured in `app.json`; rebuild the native app after changing it.
 - The camera/photo permission copy for verification selfie and ID document selection is configured through the `expo-image-picker` plugin in `app.json`; rebuild the native app after changing it.
 - ID OCR calls the bundled Supabase OCR Edge Function, deriving the URL from `EXPO_PUBLIC_SUPABASE_URL` unless `EXPO_PUBLIC_OCR_ENDPOINT` is explicitly set, and fails closed when the user is unauthenticated, the endpoint is unavailable, or the response is invalid.
 
 ### Production-hardening reality check
+
+The dated implementation evidence and QA notes below retain their historical context. For current account-setup location behavior and required checks, follow the Native Permissions section above and `docs/testing/NATIVE_QA_SCRIPT.md` section 3.
 
 - Local release gate:
   - `npm run check:release-local` first checks secret hygiene, verifies launch-critical files are present and tracked, checks dependency advisories, then runs local quality checks.
@@ -77,7 +89,7 @@ Fill in the real Supabase values locally. `EXPO_PUBLIC_OCR_ENDPOINT` is optional
 
 ## 🏗️ Tech Stack
 
-- **Framework:** React Native + Expo SDK 54+
+- **Framework:** React Native 0.86 + Expo SDK 57
 - **Router:** expo-router (file-based)
 - **Styling:** NativeWind (Tailwind CSS)
 - **Backend:** Supabase (PostgreSQL + Auth + Storage)
@@ -203,7 +215,7 @@ messages          # Chat messages
 
 - Execute the migration on staging/local first, then on production Supabase.
 - Run `supabase/tests/04_safety_smoke_test.sql` after applying the full ordered migration set in staging/local to validate report, block, unmatch, storage, notification preferences, privacy settings, read receipts, discovery filtering, and blocked-chat behavior.
-- Complete physical-device QA for location permission + reverse-geocode + coordinate persistence.
+- Complete physical-device QA for manual city selection and save in account setup. Current-location permission/reverse-geocode behavior is not active in this flow; validate it only after the separate rounded-coordinate work is approved.
 - Stand up and smoke-test OCR endpoint with valid/invalid documents in a deployed environment (local DB checks alone are insufficient for function-level hardening).
 - Run end-to-end mobile QA: onboarding, auth gate, matching, chat media, and verification flows.
 - Validate report, block, unmatch, and blocked-chat behavior after the Supabase policy migration is applied.
@@ -253,12 +265,12 @@ supabase db push
 
 #### Verified
 
-- Current doc state confirms: auth gate, OCR service wiring, and current-location capture logic are implemented.
+- Current doc state confirms: auth gate, OCR service wiring, and current-location capture logic are implemented; the account-setup action is currently disabled as described above.
 - Existing migration file and feature wiring are traceable in this repository.
 
 #### Blocked
 
-- Native runtime validation of location permission prompt, permission denial behavior, and coordinate persistence.
+- Historical native runtime validation of location permission prompt, permission denial behavior, and coordinate persistence was pending; the current account-setup flow is manual city selection only.
 - OCR endpoint deployment, production security, and real-image verification behavior.
 - Supabase migration execution and advisor checks for:
   - RLS and storage policy enforcement
@@ -269,7 +281,7 @@ supabase db push
 
 - **Mobile App**
   - Run build and install QA on Android/iOS (emulator + physical if possible).
-  - Validate onboarding, account setup, `Use Current Location`, verification, matching, and messaging.
+  - Validate onboarding, account setup manual city selection, verification, matching, and messaging. Validate device-location behavior only after its separate approved rounded-coordinate work.
 - **Web**
   - Confirm PM_Web release page matches mobile deep-link and feature availability links.
   - Validate production build output and static delivery for landing routes.

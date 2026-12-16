@@ -123,22 +123,32 @@ Fail-stop:
 
 ## 3. Location setup
 
+Location section last reviewed: 2026-11-27. Other QA sections retain their existing review dates.
+
+Account setup defaults to the city picker. `Use Current Location` is optional and requests foreground permission only after it is pressed. Device and curated-city coordinates are snapped on-device to the `0.015°` privacy grid before reverse geocoding, React state, or the network save. This is about 1-2 km in Manila and California.
+
 | Step                                        | Expected result                                                 | Evidence   | Pass |
 | ------------------------------------------- | --------------------------------------------------------------- | ---------- | ---- |
-| Select location from curated search         | City/location saves and displays correctly                      | screenshot |      |
+| Open the location step without pressing GPS | City picker is available; no location permission prompt appears | screenshot/log |      |
+| Select location from curated search         | City/location saves and the stored point is on the `0.015°` grid | screenshot/database check |      |
 | Type an unlisted city and choose manual use | Typed city saves without pretending coordinates are known       | screenshot |      |
-| Use current location and accept permission  | App requests foreground permission and stores readable location | screenshot |      |
-| Use current location and deny permission    | App explains denial and allows manual fallback                  | screenshot |      |
-| Return after location permission failure    | Inline notice explains city-only manual entry can continue      | screenshot |      |
+| Press Use Current Location and allow access | Approximate city displays; reverse-geocode input and saved row use the same rounded grid point | screenshot/database check |      |
+| Press Use Current Location and deny access | Safe guidance appears and manual city selection remains available | screenshot |      |
+| Select a city and continue                   | City is saved after Continue and setup advances                 | screenshot/log |      |
+| Use demo account setup                       | City selection advances without backend save or device location | screenshot/log |      |
+| Fail manual location save                    | Safe recovery appears, selection remains, retry is possible     | screenshot/log |      |
 | Restart app after location save             | Location persists                                               | screenshot |      |
 | Fail location save on bad network           | App shows safe recovery copy without backend details            | screenshot/log |      |
 
 Fail-stop:
 
-- permission denial blocks all onboarding with no fallback
+- opening the screen requests GPS before the user opts in
+- city-only location setup is blocked
 - app saves wrong/blank location as successful
+- reverse geocoding, React state, or the saved row receives the exact device point
+- stored location coordinates are not aligned to the `0.015°` grid
 - app exposes raw coordinates where user-facing city is expected
-- selected manual/current location does not explain whether city-level or coordinate-based location is being saved
+- the selected city is described as saved before Continue succeeds
 
 ## 4. Verification and OCR
 
