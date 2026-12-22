@@ -10,7 +10,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Image as ImageIcon, MoreHorizontal, Send } from "lucide-react-native";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -36,6 +36,11 @@ import {
   getSeedConversationPhotoSource,
   isSeedConversationId,
 } from "@/src/features/messaging/data/seedConversations";
+import { checkChatAccessBlocked } from "@/src/features/messaging/api/conversations.api";
+import {
+  MESSAGE_BLOCKED_ERROR,
+  MESSAGE_RATE_LIMIT_ERROR,
+} from "@/src/features/messaging/api/messages.api";
 import { useChatRealtime } from "@/src/features/messaging/hooks/useChatRealtime";
 import { useMessages } from "@/src/features/messaging/hooks/useMessages";
 import { useMessageUpload } from "@/src/features/messaging/hooks/useMessageUpload";
@@ -64,13 +69,18 @@ import {
 import { MessageBubble } from "../components/MessageBubble";
 
 type ChatScreenParams = {
-  userId: string;
-  userName: string;
-  userImage?: string;
-  isOnline?: string;
-  conversationId?: string;
-  isDemo?: string;
+  userId?: string | string[];
+  userName?: string | string[];
+  userImage?: string | string[];
+  isOnline?: string | string[];
+  conversationId?: string | string[];
+  isDemo?: string | string[];
 };
+
+function firstParam(value?: string | string[]): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
 
 const SEND_ERROR = "Message didn't send. Check your connection and try again.";
 const PHOTO_AFTER_FIRST_MESSAGE = "Send a message first, then you can share photos.";
@@ -97,9 +107,15 @@ function normalizeImageSource(source?: string | ImageSourcePropType | null): Ima
 export default function ChatScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<ChatScreenParams>();
+  const paramUserId = firstParam(params.userId) ?? "";
+  const paramUserName = firstParam(params.userName);
+  const paramUserImage = firstParam(params.userImage);
+  const paramConversationId = firstParam(params.conversationId);
+  const paramIsDemo = firstParam(params.isDemo);
   const demoUserType = useAuthStore((state) => state.demoUserType);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<MessageType>>(null);
+  const wasTypingRef = useRef(false);
 
   const handleSwipeToReply = useCallback(() => {
     inputRef.current?.focus();
@@ -110,8 +126,9 @@ export default function ChatScreen() {
   const [showScrollFab, setShowScrollFab] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [createdConversationId, setCreatedConversationId] = useState<string | undefined>(
-    params.conversationId,
+    paramConversationId,
   );
+  const [chatAccessBlocked, setChatAccessBlocked] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [safetyAction, setSafetyAction] = useState<"blocking" | "unmatching" | null>(null);
@@ -120,16 +137,19 @@ export default function ChatScreen() {
   const [isDemoConversationClosed, setIsDemoConversationClosed] = useState(false);
   const hideDemoConversation = useMessageStore((state) => state.hideDemoConversation);
 
-  const userName = params.userName || "Member";
-  const recipientId = params.userId;
+  const userName = paramUserName || "Member";
+  const recipientId = paramUserId;
   const isSafetyActionPending = safetyAction !== null;
-  const activeConversationId = params.conversationId ?? createdConversationId;
+  const activeConversationId = paramConversationId ?? createdConversationId;
   const isDemoChat =
-    params.isDemo === "true" || Boolean(activeConversationId && isSeedConversationId(activeConversationId));
+    paramIsDemo === "true" || Boolean(activeConversationId && isSeedConversationId(activeConversationId));
   const demoUserImage = activeConversationId
     ? getSeedConversationPhotoSource(activeConversationId, demoUserType)
     : null;
-  const chatUserImage = normalizeImageSource(isDemoChat ? demoUserImage ?? params.userImage : params.userImage);
+  const chatUserImage = useMemo(
+    () => normalizeImageSource(isDemoChat ? demoUserImage ?? paramUserImage : paramUserImage),
+    [demoUserImage, isDemoChat, paramUserImage],
+  );
   const messagingUserId = isDemoChat ? currentUserId || DEMO_CURRENT_USER_ID : currentUserId;
 
   useEffect(() => {
@@ -137,17 +157,35 @@ export default function ChatScreen() {
       setCurrentUserId(DEMO_CURRENT_USER_ID);
       return;
     }
+    let cancelled = false;
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setCurrentUserId(data.user.id);
+      if (!cancelled && data?.user) setCurrentUserId(data.user.id);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [isDemoChat]);
 
   useEffect(() => {
-    if (params.conversationId) {
-      setCreatedConversationId(params.conversationId);
+    if (isDemoChat || !currentUserId || !recipientId) {
+      setChatAccessBlocked(false);
+      return;
+    }
+    let cancelled = false;
+    checkChatAccessBlocked(currentUserId, recipientId).then((blocked) => {
+      if (!cancelled) setChatAccessBlocked(blocked);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, isDemoChat, recipientId]);
+
+  useEffect(() => {
+    if (paramConversationId) {
+      setCreatedConversationId(paramConversationId);
       setIsDemoConversationClosed(false);
     }
-  }, [params.conversationId]);
+  }, [paramConversationId]);
 
   const {
     messages: dbMessages,
@@ -163,7 +201,7 @@ export default function ChatScreen() {
     conversationId: activeConversationId,
     userId: messagingUserId,
     recipientId: recipientId || "",
-    autoLoad: true,
+    autoLoad: !chatAccessBlocked,
     demoUserType,
   });
 
@@ -193,7 +231,7 @@ export default function ChatScreen() {
 
   // Setup realtime subscriptions
   const { sendTyping, isReconnecting } = useChatRealtime({
-    conversationId: isDemoChat ? undefined : activeConversationId,
+    conversationId: isDemoChat || chatAccessBlocked ? undefined : activeConversationId,
     userId: messagingUserId,
     recipientId: recipientId || "",
     onNewMessage: handleRealtimeMessage,
@@ -206,18 +244,22 @@ export default function ChatScreen() {
   }, [uploadError]);
 
   useEffect(() => {
-    if (!showScrollFab) {
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
-    }
+    if (showScrollFab) return;
+    const timer = setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+    return () => clearTimeout(timer);
   }, [dbMessages, showScrollFab]);
 
   useEffect(() => {
     if (inputText.length > 0) {
+      wasTypingRef.current = true;
       sendTyping(true);
       const timer = setTimeout(() => sendTyping(false), 1000);
       return () => clearTimeout(timer);
     }
-    sendTyping(false);
+    if (wasTypingRef.current) {
+      wasTypingRef.current = false;
+      sendTyping(false);
+    }
   }, [inputText, sendTyping]);
 
   const goToChats = useCallback(() => router.replace("/messages"), [router]);
@@ -239,8 +281,20 @@ export default function ChatScreen() {
         setCreatedConversationId(sentMessage.conversation_id);
       }
       flatListRef.current?.scrollToEnd({ animated: true });
-    } catch {
+    } catch (sendErr) {
       console.error("Error sending message.");
+      if (sendErr instanceof Error && sendErr.message === MESSAGE_BLOCKED_ERROR) {
+        setChatAccessBlocked(true);
+        setSendError(MESSAGE_BLOCKED_ERROR);
+        AccessibilityInfo.announceForAccessibility(MESSAGE_BLOCKED_ERROR);
+        return;
+      }
+      if (sendErr instanceof Error && sendErr.message === MESSAGE_RATE_LIMIT_ERROR) {
+        setSendError(MESSAGE_RATE_LIMIT_ERROR);
+        AccessibilityInfo.announceForAccessibility(MESSAGE_RATE_LIMIT_ERROR);
+        setInputText(messageText);
+        return;
+      }
       setSendError(SEND_ERROR);
       AccessibilityInfo.announceForAccessibility(SEND_ERROR);
       setInputText(messageText); // keep the draft so nothing is lost
@@ -438,6 +492,19 @@ export default function ChatScreen() {
       />
     </View>
   );
+
+  if (chatAccessBlocked) {
+    return (
+      <Screen header={header}>
+        <EmptyState
+          title="Messaging is closed"
+          body={MESSAGE_BLOCKED_ERROR}
+          actionLabel="Back to chats"
+          onAction={goToChats}
+        />
+      </Screen>
+    );
+  }
 
   if (loading && dbMessages.length === 0) {
     return (

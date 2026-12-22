@@ -27,6 +27,8 @@ import type { Message } from "../types/messaging.types";
 import { useMessageStore } from "@/src/stores/messageStore";
 import { mergeMessagesChronologically } from "../utils/mergeMessages";
 
+const EMPTY_MESSAGES: Message[] = [];
+
 interface UseMessagesOptions {
   conversationId?: string;
   userId: string;
@@ -48,7 +50,6 @@ interface UseMessagesReturn {
   addMessage: (message: Message) => void;
 }
 
-const NO_MESSAGES: Message[] = [];
 
 export function useMessages({
   conversationId,
@@ -60,11 +61,12 @@ export function useMessages({
   const isSeedConversation = conversationId
     ? isSeedConversationId(conversationId)
     : false;
-  // Grab global cached messages for instant rendering
-  // One shared empty array: a fresh [] per render makes the store selector
-  // return a new value every time and loops (a new match has no conversation yet).
+  // Grab global cached messages for instant rendering without allocating a new
+  // empty array on every snapshot check (avoids React 19 useSyncExternalStore loops).
   const cachedMessages = useMessageStore((state) =>
-    conversationId ? state.messagesByConversation[conversationId] || NO_MESSAGES : NO_MESSAGES
+    conversationId
+      ? state.messagesByConversation[conversationId] ?? EMPTY_MESSAGES
+      : EMPTY_MESSAGES,
   );
   
   const setMessagesToStore = useMessageStore((state) => state.setMessages);
@@ -125,7 +127,10 @@ export function useMessages({
     if (!userId || (!conversationId && !recipientId)) return;
 
     // Only show loading if we don't have cached messages
-    if (!conversationId || cachedMessages.length === 0) {
+    const existingCachedCount = conversationId
+      ? useMessageStore.getState().messagesByConversation[conversationId]?.length ?? 0
+      : 0;
+    if (!conversationId || existingCachedCount === 0) {
       setLoading(true);
     }
     setError(null);
@@ -160,7 +165,6 @@ export function useMessages({
       setLoading(false);
     }
   }, [
-    cachedMessages.length,
     conversationId,
     isSeedConversation,
     recipientId,
@@ -203,14 +207,15 @@ export function useMessages({
           if (conversationId) {
             addMessageToStore(conversationId, data);
           } else {
-            setLocalFallbackMessages((prev) => [...prev, data]);
+            setLocalFallbackMessages((prev) =>
+              mergeMessagesChronologically(prev, [data]),
+            );
           }
         }
 
         return data;
       } catch (err) {
         console.error("Error sending message.");
-        setError(err as Error);
         throw err;
       }
     },
@@ -265,7 +270,6 @@ export function useMessages({
         return data;
       } catch (err) {
         console.error("Error sending image.");
-        setError(err as Error);
         throw err;
       }
     },

@@ -86,6 +86,15 @@ function convertDBProfileToDisplay(dbProfile: DBProfile): ProfileCardData {
 
 const NO_IDS: string[] = [];
 
+function dedupeProfilesById(items: ProfileCardData[]): ProfileCardData[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 function isSeedDisplayProfile(profile: ProfileCardData): boolean {
   return Boolean(profile.isSeedProfile || isSeedProfileId(profile.id));
 }
@@ -148,6 +157,9 @@ export const DiscoverScreen: React.FC = () => {
   const demoUserType = useAuthStore((state) => state.demoUserType);
 
   const currentProfile = profiles[currentIndex] || null;
+  const swipedProfileIdsRef = useRef<Set<string>>(new Set());
+  const loadingMoreRef = useRef(false);
+  const hasMoreProfilesRef = useRef(true);
 
   const getVisibleSeedProfiles = useCallback(() => {
     // Read the ids at load time instead of subscribing, so a seed like or pass
@@ -197,35 +209,68 @@ export const DiscoverScreen: React.FC = () => {
     [scrollToTop],
   );
 
-  const moveToNextProfile = useCallback(() => {
-    setCurrentIndex((prev) => prev + 1);
-    setActionError(null);
-    scrollToTop();
-  }, [scrollToTop]);
+  // Take a liked, passed or blocked member out of the deck straight away, so the
+  // same card can't stay on top, and remember them so a refill can't bring them back.
+  const removeProfileFromDeck = useCallback(
+    (profileId: string) => {
+      swipedProfileIdsRef.current.add(profileId);
+      setProfiles((current) => current.filter((profile) => profile.id !== profileId));
+      setCurrentIndex(0);
+      setActionError(null);
+      scrollToTop();
+    },
+    [scrollToTop],
+  );
 
   const loadMoreProfiles = useCallback(async () => {
-    if (!userId || usingSeedProfiles) return;
+    if (!userId || usingSeedProfiles || loadingMoreRef.current || !hasMoreProfilesRef.current) {
+      return;
+    }
+    loadingMoreRef.current = true;
     try {
       const { data: dbProfiles } = await fetchDiscoverProfiles(userId, 10);
-      if (dbProfiles && dbProfiles.length > 0) {
-        setProfiles((prev) => [...prev, ...dbProfiles.map(convertDBProfileToDisplay)]);
+      if (!dbProfiles || dbProfiles.length === 0) {
+        hasMoreProfilesRef.current = false;
+        return;
       }
+      const displayProfiles = dedupeProfilesById(dbProfiles.map(convertDBProfileToDisplay)).filter(
+        (profile) => !swipedProfileIdsRef.current.has(profile.id),
+      );
+      if (displayProfiles.length === 0) {
+        hasMoreProfilesRef.current = false;
+        return;
+      }
+      let addedNewProfile = false;
+      setProfiles((prev) => {
+        const existingIds = new Set(prev.map((profile) => profile.id));
+        const uniqueNewProfiles = displayProfiles.filter((profile) => !existingIds.has(profile.id));
+        if (uniqueNewProfiles.length === 0) return prev;
+        addedNewProfile = true;
+        return [...prev, ...uniqueNewProfiles];
+      });
+      if (!addedNewProfile) hasMoreProfilesRef.current = false;
     } catch {
       console.error("Failed to load more profiles.");
+    } finally {
+      loadingMoreRef.current = false;
     }
   }, [userId, usingSeedProfiles]);
 
   useEffect(() => {
+    if (loading || usingSeedProfiles || !hasMoreProfilesRef.current || profiles.length === 0) return;
     if (profiles.length - currentIndex <= 2) {
       loadMoreProfiles();
     }
-  }, [currentIndex, loadMoreProfiles, profiles.length]);
+  }, [currentIndex, loadMoreProfiles, loading, profiles.length, usingSeedProfiles]);
 
   const loadUserDataAndProfiles = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     setActionError(null);
     setCurrentIndex(0);
+    swipedProfileIdsRef.current = new Set();
+    loadingMoreRef.current = false;
+    hasMoreProfilesRef.current = true;
 
     try {
       const {
@@ -251,7 +296,7 @@ export const DiscoverScreen: React.FC = () => {
         setProfiles(getVisibleSeedProfiles());
         setUsingSeedProfiles(true);
       } else if (dbProfiles && dbProfiles.length > 0) {
-        setProfiles(dbProfiles.map(convertDBProfileToDisplay));
+        setProfiles(dedupeProfilesById(dbProfiles.map(convertDBProfileToDisplay)));
         setUsingSeedProfiles(false);
       } else {
         setProfiles(getVisibleSeedProfiles());
@@ -293,14 +338,14 @@ export const DiscoverScreen: React.FC = () => {
       if (result.isMatch) {
         setMatchedProfile(result.matchedProfile || null);
       }
-      moveToNextProfile();
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to like profile.");
       setActionError(MATCHING_ERRORS.LIKE);
     } finally {
       setActionPending(false);
     }
-  }, [actionPending, currentProfile, moveToNextProfile, recordSeedMatch, removeSeedProfile, userId]);
+  }, [actionPending, currentProfile, removeProfileFromDeck, recordSeedMatch, removeSeedProfile, userId]);
 
   const handlePass = useCallback(async () => {
     if (!currentProfile || actionPending) return;
@@ -321,14 +366,14 @@ export const DiscoverScreen: React.FC = () => {
         setActionError(result.error || MATCHING_ERRORS.PASS);
         return;
       }
-      moveToNextProfile();
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to pass profile.");
       setActionError(MATCHING_ERRORS.PASS);
     } finally {
       setActionPending(false);
     }
-  }, [actionPending, currentProfile, moveToNextProfile, recordSeedPass, removeSeedProfile, userId]);
+  }, [actionPending, currentProfile, removeProfileFromDeck, recordSeedPass, removeSeedProfile, userId]);
 
   const handleReport = useCallback(() => {
     if (!currentProfile) return;
@@ -360,14 +405,14 @@ export const DiscoverScreen: React.FC = () => {
         setActionError(result.error || BLOCK_ERROR);
         return;
       }
-      moveToNextProfile();
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to block profile.");
       setActionError(BLOCK_ERROR);
     } finally {
       setActionPending(false);
     }
-  }, [actionPending, currentProfile, hideSeedProfile, moveToNextProfile, removeSeedProfile]);
+  }, [actionPending, currentProfile, hideSeedProfile, removeProfileFromDeck, removeSeedProfile]);
 
   // Ask first, like Block in a chat. Alert.alert does nothing on web, so web uses window.confirm.
   const handleBlock = useCallback(() => {

@@ -6,6 +6,8 @@ import {
   hydrateMessageMedia,
   markConversationAsRead,
   markMessagesAsRead,
+  MESSAGE_BLOCKED_ERROR,
+  MESSAGE_RATE_LIMIT_ERROR,
   sendImageMessage,
   sendTextMessage,
   updateMessageStatus,
@@ -319,6 +321,54 @@ describe("messages.api media handling", () => {
         "Message did not send. Check your connection and try again.",
       );
       expect(supabase.rpc).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("returns a friendly rate-limit error on PT429 without retrying", async () => {
+      const errorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (supabase.rpc as jest.Mock).mockResolvedValue({
+        data: null,
+        error: {
+          code: "PT429",
+          message: "Too many requests. Please wait and try again.",
+        },
+      });
+
+      const result = await sendTextMessage(
+        CURRENT_USER_ID,
+        RECIPIENT_ID,
+        "Hello",
+      );
+
+      expect(supabase.rpc).toHaveBeenCalledTimes(1);
+      expect(result.data).toBeNull();
+      expect(result.error?.message).toBe(MESSAGE_RATE_LIMIT_ERROR);
+      errorSpy.mockRestore();
+    });
+
+    it("returns a blocked-chat error when the database rejects with 42501", async () => {
+      const errorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (supabase.rpc as jest.Mock).mockResolvedValue({
+        data: null,
+        error: {
+          code: "42501",
+          message: "Conversation is blocked by a member safety setting",
+        },
+      });
+
+      const result = await sendTextMessage(
+        CURRENT_USER_ID,
+        RECIPIENT_ID,
+        "Hello",
+      );
+
+      expect(supabase.rpc).toHaveBeenCalledTimes(1);
+      expect(result.data).toBeNull();
+      expect(result.error?.message).toBe(MESSAGE_BLOCKED_ERROR);
       errorSpy.mockRestore();
     });
   });
