@@ -89,7 +89,14 @@ export const useMessageStore = create<MessageState>()(
         set((state) => {
           const currentMessages =
             state.messagesByConversation[conversationId] || [];
-          
+
+          const hasUnread = currentMessages.some(
+            (msg) => msg.recipient_id === userId && msg.status !== "read",
+          );
+          if (!hasUnread) {
+            return state;
+          }
+
           const updatedMessages = currentMessages.map((msg) =>
             msg.recipient_id === userId && msg.status !== "read"
               ? { ...msg, status: "read" as const, read_at: new Date().toISOString() }
