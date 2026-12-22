@@ -104,7 +104,12 @@ jest.mock("react-native", () => {
     },
     Dimensions: { get: () => ({ width: 400, height: 800 }) },
     PanResponder: { create: () => ({ panHandlers: {} }) },
+    Alert: { alert: jest.fn() },
     Platform: { OS: "web" },
+    ScrollView: ReactModule.forwardRef(
+      ({ children }: { children?: React.ReactNode }, _ref: unknown) =>
+        ReactModule.createElement("ScrollView", null, children),
+    ),
     StatusBar: host("StatusBar"),
     StyleSheet: { absoluteFill: {}, create: (styles: unknown) => styles },
     Text: host("Text"),
@@ -113,90 +118,49 @@ jest.mock("react-native", () => {
   };
 });
 
-jest.mock("@/src/theme/ThemeContext", () => {
-  const theme = {
-    colors: {
-      dalisay: { 900: "#1F1033", 950: "#0F0814" },
-      neutral: { white: "#FFFFFF", black: "#000000" },
-    },
-    semanticColors: {
-      background: "#0F0814",
-      surface: "#1A1026",
-      primary: "#EF3E78",
-    },
-  };
-  return {
-    useAppTheme: () => theme,
-  };
-});
-
-jest.mock("@/src/theme/makeStyles", () => ({
-  makeStyles: (factory: (value: any) => unknown) => () =>
-    factory({
-      colors: {
-        dalisay: { 900: "#1F1033", 950: "#0F0814" },
-        neutral: { white: "#FFFFFF", black: "#000000" },
-      },
-      semanticColors: {
-        background: "#0F0814",
-        surface: "#1A1026",
-        primary: "#EF3E78",
-      },
-    }),
-}));
-
 jest.mock("@/src/stores/authStore", () => ({
   useAuthStore: (selector: (state: { demoUserType: string }) => unknown) =>
     selector({ demoUserType: "foreigner" }),
 }));
 
-jest.mock("@/src/components/ui/LaunchStateNotice", () => ({
-  LaunchStateNotice: "LaunchStateNotice",
+jest.mock("@/src/features/safety/api/safetyApi", () => ({
+  blockUser: jest.fn(),
 }));
 
-jest.mock("../../components/ActionButtons", () => {
+// The redesign's UI kit, reduced to plain host elements. Screen renders its footer
+// (where Like and Pass live) and Button keeps its label and onPress.
+jest.mock("@/src/ui", () => {
   const ReactModule = jest.requireActual<typeof React>("react");
+  const host = (name: string) =>
+    ({ children, ...props }: { children?: React.ReactNode }) =>
+      ReactModule.createElement(name, props, children);
   return {
-    ActionButtons: ({ onLike, onPass }: { onLike: () => void; onPass: () => void }) =>
-      ReactModule.createElement(
-        "View",
-        null,
-        ReactModule.createElement("Button", {
-          testID: "like-button",
-          onPress: onLike,
-        }),
-        ReactModule.createElement("Button", {
-          testID: "pass-button",
-          onPress: onPass,
-        }),
-      ),
+    ActionSheet: host("ActionSheet"),
+    BLOCK_LABEL: "Block",
+    REPORT_LABEL: "Report",
+    Button: (props: { label: string; onPress: () => void }) =>
+      ReactModule.createElement("Button", { testID: `${props.label.toLowerCase()}-button`, ...props }),
+    EmptyState: (props: { title: string }) => ReactModule.createElement("Text", null, props.title),
+    Header: host("Header"),
+    IconButton: host("IconButton"),
+    Notice: (props: { text: string }) => ReactModule.createElement("Text", null, props.text),
+    Screen: ({ children, footer }: { children?: React.ReactNode; footer?: React.ReactNode }) =>
+      ReactModule.createElement("Screen", null, children, footer),
+    color: new Proxy({}, { get: () => "#000000" }),
+    space: new Proxy({}, { get: () => 8 }),
   };
 });
 
-jest.mock("../../components/ProfileCard", () => {
+jest.mock("../../components/ProfileView", () => {
   const ReactModule = jest.requireActual<typeof React>("react");
   return {
-    ProfileCard: ({
-      profile,
-      isPreview,
-    }: {
-      profile: { id: string; name: string };
-      isPreview?: boolean;
-    }) =>
-      ReactModule.createElement(
-        "Text",
-        { testID: isPreview ? "preview-card" : "top-card" },
-        `${profile.name}:${profile.id}`,
-      ),
+    ProfileView: ({ profile }: { profile: { id: string; name: string } }) =>
+      ReactModule.createElement("Text", { testID: "top-card" }, `${profile.name}:${profile.id}`),
   };
 });
 
-jest.mock("../../components/MatchModal", () => ({
-  MatchModal: "MatchModal",
-}));
-
-jest.mock("../../components/ProfileDetailsModal", () => ({
-  ProfileDetailsModal: "ProfileDetailsModal",
+jest.mock("../../components/MatchDialog", () => ({
+  MatchDialog: "MatchDialog",
 }));
 
 function collectText(tree: TestRenderer.ReactTestRenderer): string {
@@ -259,7 +223,7 @@ describe("DiscoverScreen", () => {
     });
   });
 
-  it("removes a liked profile immediately and advances the top card without duplicating it", async () => {
+  it("removes a liked profile immediately and shows the next one without duplicating it", async () => {
     let tree!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       tree = TestRenderer.create(<DiscoverScreen />);
@@ -269,7 +233,6 @@ describe("DiscoverScreen", () => {
     expect(
       tree.root.findByProps({ testID: "top-card" }).props.children,
     ).toBe(`Kyla:${KYLA_ID}`);
-    expect(collectText(tree)).toContain("2 left");
 
     await act(async () => {
       await tree.root.findByProps({ testID: "like-button" }).props.onPress();
@@ -280,7 +243,6 @@ describe("DiscoverScreen", () => {
     expect(
       tree.root.findByProps({ testID: "top-card" }).props.children,
     ).toBe(`Ana:${ANA_ID}`);
-    expect(collectText(tree)).toContain("1 left");
     expect(collectText(tree)).not.toContain(`Kyla:${KYLA_ID}`);
 
     tree.unmount();
