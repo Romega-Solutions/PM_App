@@ -1,4 +1,4 @@
--- Task #71: schema catalog snapshot, used to compare production with a local
+-- Schema catalog snapshot, used to compare production with a local
 -- database rebuilt from supabase/migrations (PR #28 branch).
 --
 -- READ ONLY. This is one SELECT over the system catalogs. It does not write,
