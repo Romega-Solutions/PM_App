@@ -1,4 +1,4 @@
--- Ticket #48 LOCAL ONLY proof for signup_signals retention (90-day age rule +
+-- LOCAL ONLY proof for signup_signals retention (90-day age rule +
 -- 7-day deleted/never-created account rule) and the weekly pg_cron jobs.
 -- Run against a local `supabase start` database. Everything is rolled back.
 --   psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/08_signup_signal_retention_proof.sql

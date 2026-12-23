@@ -1,4 +1,4 @@
-// Ticket #48: Supabase Auth "Before User Created" HTTP hook.
+// Supabase Auth "Before User Created" HTTP hook.
 //
 // Supabase Auth calls this function before it inserts a new auth.users row, for
 // every way a user can be created (email/password today; OAuth later). It:
@@ -288,12 +288,12 @@ async function lookupIpinfoLite(ip: string): Promise<GeoLookup> {
 }
 
 function configuredProvider(): GeoProvider {
-  // Duane chose IPQS for beta, so it is the default when the setting is unset.
-  // Without GEO_IPQS_API_KEY the lookup is "not_configured" and sign-up still
-  // goes through (fail-open). "none" turns lookups off on purpose.
+  // Default to IPinfo Lite (free tier) for beta when GEO_SIGNAL_PROVIDER is unset.
+  // Without GEO_IPINFO_TOKEN the lookup is "not_configured" and sign-up still
+  // goes through (fail-open). "ipqs" and "none" remain selectable via env.
   const value = env("GEO_SIGNAL_PROVIDER").toLowerCase();
-  if (value === "ipinfo_lite" || value === "none") return value;
-  return "ipqs";
+  if (value === "ipqs" || value === "none") return value;
+  return "ipinfo_lite";
 }
 
 async function lookup(provider: GeoProvider, ip: string | null): Promise<GeoLookup> {

@@ -1,4 +1,4 @@
-# Ticket #48: geo-lock check at sign-up (evidence)
+# Geo-lock check at sign-up (evidence)
 
 Date: 2026-11-21
 Owner: Kirk Gamo. Reviewer: Duane Vargas.
@@ -41,7 +41,7 @@ How the IPQS column was checked: ipqualityscore.com serves a Cloudflare bot chec
 
 Correction to the plan doc: the plan says "IPinfo Lite is free and flags VPNs and proxies". IPinfo's current pricing page marks Privacy Detection as **not included** in Lite; it starts at Core.
 
-**Decided (Dec 4, Sir Duane): IPQS free plan, VPN-only block OFF for beta.** `ipqs` is now the default provider. Original recommendation: **IPQS free** (`GEO_SIGNAL_PROVIDER=ipqs`). It is the only free option that gives the VPN/proxy signal the plan asks for, plus California (region) and the mobile-carrier flag we need to avoid punishing carrier NAT. The hook calls the vendor only on account creation, so 1,000/month covers closed beta. If the IPQS terms rule out commercial use, or the quota runs out, switch the secret to `ipinfo_lite`: country stays available (unlimited), VPN flags become NULL, and nothing else changes. Both providers are already implemented and tested against a stub.
+**Decided (Dec 22, 2026): IPinfo Lite (free tier), soft-filter (log-only, fail-open) mode for beta.** `ipinfo_lite` is now the default provider when `GEO_SIGNAL_PROVIDER` is unset, providing unlimited free country + ASN lookups with `GEO_BLOCK_VPN_SIGNUPS` disabled. VPN/proxy flags remain NULL under IPinfo Lite (country + ASN only) and CC BY-SA 4.0 attribution to IPinfo is required. `ipqs` remains implemented and selectable via `GEO_SIGNAL_PROVIDER=ipqs` if VPN/proxy flags are needed later (subject to confirming free-plan commercial terms and monthly quota in a browser). Both providers are implemented and tested against a stub.
 
 ## 3. Vercel `x-vercel-ip-country`: why it is not used yet
 
@@ -52,7 +52,7 @@ The plan names Vercel's free header as the first signal. In this codebase it can
 - The hook payload only carries `metadata.ip_address`; Supabase does not forward client headers to hooks.
 - Native apps also talk to Supabase directly.
 
-So the vendor lookup on `metadata.ip_address` is the server signal for **web and native alike**. Sending the header value from the app would make it app-supplied, which the ticket rules out. Using Vercel's header would need a Vercel function that signs the country (short-lived HMAC token passed in sign-up metadata, verified in the hook). That is a follow-up only if Duane wants a second country source; it is not needed for beta.
+So the vendor lookup on `metadata.ip_address` is the server signal for **web and native alike**. Sending the header value from the app would make it app-supplied, which the server-side design rules out. Using Vercel's header would need a Vercel function that signs the country (short-lived HMAC token passed in sign-up metadata, verified in the hook). That is a follow-up only if Duane wants a second country source; it is not needed for beta.
 
 ## 4. Soft filter and enforcement
 
@@ -112,10 +112,10 @@ Stack: own local Supabase `geo48` (ports 567xx) from a scratch copy = main + PR 
 
 ## 8. Left to verify on preview / production (needs Duane)
 
-1. Duane creates the vendor account and sets the secrets (names in the function README). Tell Kirk the real secret name if it differs from `GEO_IPQS_API_KEY`.
-2. Duane confirms IPQS free-plan cap, VPN flags on free, and commercial-use terms in a browser.
-3. Apply the migration, deploy `before-user-created`, enable the hook in the Dashboard with a generated `v1,whsec_...` secret.
-4. One real sign-up from a PH IP and one through a VPN; check the `signup_signals` rows. Mind the built-in email limit (about 2/hour).
+1. Create the IPinfo Lite free-tier account under `info@romega-solutions.com` and set `BEFORE_USER_CREATED_HOOK_SECRET`, `GEO_SIGNAL_PROVIDER=ipinfo_lite`, and `GEO_IPINFO_TOKEN` in Supabase Edge Function secrets (leave `GEO_BLOCK_VPN_SIGNUPS` unset).
+2. Add IPinfo Lite CC BY-SA 4.0 attribution and update Apple App Privacy / Google Data Safety disclosures for IP-derived country collection.
+3. Apply the migrations, deploy `before-user-created`, and enable the Before User Created hook in the Dashboard with a generated `v1,whsec_...` secret.
+4. Test one real sign-up; confirm a row lands in `signup_signals` with `provider = 'ipinfo_lite'` and `enforcement = 'allow'`. Mind the built-in email limit (about 2/hour).
 5. Confirm the real (non-local) Auth version also maps a 200 + error body to HTTP 403, if hard-block is ever turned on.
 6. When social sign-in lands: one Google sign-up on preview to confirm the hook fires and `auth_provider = google`.
 7. ~~Agree a retention period~~ Done (Dec 4, Sir Duane's review): 90 days, plus the 7-day deleted-account rule, both weekly via `pg_cron` (migration `20261204090000`). After applying, check `cron.job` shows the two `signup-signals-*` jobs and, after the first Sunday, `cron.job_run_details`.

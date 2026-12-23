@@ -1,4 +1,4 @@
-# PinayMate Before User Created hook (ticket #48)
+# PinayMate Before User Created hook
 
 Supabase Auth HTTP hook. Supabase Auth calls it **before** every new `auth.users`
 row is created. It records the sign-up country and a VPN/proxy signal on the
@@ -53,10 +53,10 @@ Secrets (Supabase → Edge Functions → Secrets). **Names only; values are set 
 | Name | Needed | Notes |
 |---|---|---|
 | `BEFORE_USER_CREATED_HOOK_SECRET` | yes | `v1,whsec_<base64>` generated in Dashboard → Authentication → Hooks. Same value in the hook config and the function secret. |
-| `GEO_SIGNAL_PROVIDER` | no | defaults to `ipqs` (Duane's choice for beta). `ipinfo_lite` = country only; `none` = lookups off |
-| `GEO_IPQS_API_KEY` | if `ipqs` | placeholder name until Duane confirms the real one |
-| `GEO_IPINFO_TOKEN` | if `ipinfo_lite` | placeholder name until Duane confirms the real one |
-| `GEO_BLOCK_VPN_SIGNUPS` | no | default off. `true` = reject VPN/proxy/Tor (never mobile carrier IPs). Only if Duane chooses it. |
+| `GEO_SIGNAL_PROVIDER` | no | defaults to `ipinfo_lite` (free tier, country + ASN, soft-filter fail-open for beta). `ipqs` and `none` remain selectable via env |
+| `GEO_IPQS_API_KEY` | if `ipqs` | API key for IPQS when `GEO_SIGNAL_PROVIDER=ipqs` |
+| `GEO_IPINFO_TOKEN` | if `ipinfo_lite` | API token for IPinfo Lite free tier (default provider) |
+| `GEO_BLOCK_VPN_SIGNUPS` | no | default off. `true` = reject VPN/proxy/Tor (never mobile carrier IPs). Disabled for beta soft-filter mode. |
 | `GEO_LAUNCH_COUNTRIES` | no | default `PH,US` |
 | `GEO_US_LAUNCH_REGIONS` | no | default `California` |
 | `GEO_PROVIDER_TIMEOUT_MS` | no | default 2500 (200-4000). Auth gives the whole hook 5 s. |

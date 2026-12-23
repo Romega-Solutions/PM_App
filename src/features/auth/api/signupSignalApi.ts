@@ -1,7 +1,7 @@
 import { supabase } from "@/src/config/supabase";
 
 /**
- * Ticket #48: soft geo/VPN flag recorded by the server at sign-up.
+ * Soft geo/VPN flag recorded by the server at sign-up.
  *
  * - "none": sign-up looked like a launch-area (PH / California) connection.
  * - "review_suggested": outside the launch area or behind a VPN/proxy. The app

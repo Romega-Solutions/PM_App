@@ -1,4 +1,4 @@
--- Ticket #48 LOCAL ONLY proof for public.signup_signals and its functions.
+-- LOCAL ONLY proof for public.signup_signals and its functions.
 -- Run against a local `supabase start` database. Everything is rolled back.
 --   psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/07_signup_signal_proof.sql
 

@@ -1,4 +1,4 @@
--- Ticket #48 follow-up (Duane's review, Dec 2026): retention for public.signup_signals.
+-- Retention schedule for public.signup_signals (90-day age rule + 7-day orphan cleanup).
 --
 -- Two clean-ups, both weekly:
 --   1. Age: delete any signup_signals row older than 90 days (new function below).
@@ -31,7 +31,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.purge_old_signup_signals(INTERVAL) IS
-  'Ticket #48: delete signup_signals rows older than the retention period (default 90 days, minimum 30). Run weekly by pg_cron job signup-signals-purge-old.';
+  'Delete signup_signals rows older than the retention period (default 90 days, minimum 30). Run weekly by pg_cron job signup-signals-purge-old.';
 
 REVOKE ALL ON FUNCTION public.purge_old_signup_signals(INTERVAL) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.purge_old_signup_signals(INTERVAL) TO service_role;
@@ -50,7 +50,20 @@ BEGIN
     RETURN;
   END IF;
 
-  CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    BEGIN
+      CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+    EXCEPTION
+      WHEN insufficient_privilege OR feature_not_supported OR undefined_file THEN
+        RAISE NOTICE 'pg_cron could not be enabled automatically (%); enable pg_cron in the database dashboard or run purge_old_signup_signals() and purge_orphan_signup_signals() weekly by hand.', SQLERRM;
+        RETURN;
+    END;
+  END IF;
+
+  IF to_regclass('cron.job') IS NULL THEN
+    RAISE NOTICE 'cron.job is not available; signup_signals clean-up is NOT scheduled.';
+    RETURN;
+  END IF;
 
   FOREACH v_job IN ARRAY ARRAY['signup-signals-purge-old', 'signup-signals-purge-orphans'] LOOP
     IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = v_job) THEN

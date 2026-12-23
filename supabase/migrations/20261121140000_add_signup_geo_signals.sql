@@ -1,4 +1,4 @@
--- Ticket #48: geo-lock signal at sign-up (soft filter, not a wall).
+-- Geo-lock signal at sign-up (soft filter, not a wall).
 --
 -- The `before-user-created` Edge Function (Supabase Auth HTTP hook) looks up the
 -- sign-up IP with a vendor, then calls public.record_signup_signal() with the
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.signup_signals (
 );
 
 COMMENT ON TABLE public.signup_signals IS
-  'Ticket #48: server-side country + VPN/proxy signal captured by the before-user-created Auth hook. Soft filter only; no raw IP stored.';
+  'Server-side country + VPN/proxy signal captured by the before-user-created Auth hook. Soft filter only; no raw IP stored.';
 
 CREATE INDEX IF NOT EXISTS idx_signup_signals_review
   ON public.signup_signals (created_at DESC)
