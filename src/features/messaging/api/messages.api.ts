@@ -8,6 +8,10 @@
  */
 
 import { supabase } from "@/src/config/supabase";
+import {
+  PHOTO_UPLOAD_ERROR as PHOTO_RULE_ERROR,
+  sanitizePhotoForUpload,
+} from "@/src/services/privateImageUpload";
 import type {
     Message,
     MessageStatus
@@ -15,16 +19,13 @@ import type {
 
 const CHAT_IMAGES_BUCKET = "chat-images";
 const CHAT_IMAGE_SIGNED_URL_TTL_SECONDS = 60 * 60;
-const MAX_CHAT_IMAGE_BYTES = 6 * 1024 * 1024;
-const CHAT_IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-};
 const MAX_TEXT_MESSAGE_LENGTH = 1000;
 const MESSAGE_SEND_ERROR =
   "Message did not send. Check your connection and try again.";
+export const MESSAGE_RATE_LIMIT_ERROR =
+  "You are sending messages too quickly. Wait a moment and try again.";
+export const MESSAGE_BLOCKED_ERROR =
+  "You can no longer message this member.";
 const SELF_MESSAGE_ERROR = "Choose a different member to message.";
 const MESSAGE_LOAD_ERROR =
   "Messages could not be loaded. Check your connection and try again.";
@@ -38,8 +39,31 @@ const MESSAGE_UNREAD_ERROR =
   "Unread message count could not be loaded. Check your connection and try again.";
 const CHAT_IMAGE_UPLOAD_ERROR =
   "Photo message did not upload. Check your connection and try again.";
+export const CHAT_IMAGE_RATE_LIMIT_ERROR =
+  "You are uploading photos too quickly. Wait a moment and try again.";
 const CHAT_IMAGE_DELETE_ERROR =
   "Photo message could not be removed. Check your connection and try again.";
+
+function isRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; status?: unknown; message?: unknown };
+  if (record.code === "PT429" || record.status === 429) return true;
+  if (typeof record.message === "string") {
+    const lower = record.message.toLowerCase();
+    return lower.includes("too many") || lower.includes("rate_limited");
+  }
+  return false;
+}
+
+function isBlockedChatError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; message?: unknown };
+  if (record.code !== "42501" || typeof record.message !== "string") {
+    return false;
+  }
+  const lower = record.message.toLowerCase();
+  return lower.includes("blocked") || lower.includes("mutual match");
+}
 
 function getChatImageStoragePath(imageUrlOrPath?: string | null): string | null {
   if (!imageUrlOrPath) return null;
@@ -85,39 +109,6 @@ function assertChatImageDeletePath(imageUrlOrPath: string): string {
   }
 
   return filePath;
-}
-
-function getImageTypeFromUri(uri: string): string | null {
-  const extension = uri
-    .split("?")[0]
-    .split("#")[0]
-    .split(".")
-    .pop()
-    ?.toLowerCase();
-
-  if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
-  if (extension === "png") return "image/png";
-  if (extension === "webp") return "image/webp";
-  if (extension === "heic") return "image/heic";
-
-  return null;
-}
-
-function assertChatImageUpload(blob: Blob, imageUri: string) {
-  const contentType = blob.type || getImageTypeFromUri(imageUri);
-
-  if (!contentType || !(contentType in CHAT_IMAGE_TYPES)) {
-    throw new Error("Unsupported chat image type");
-  }
-
-  if (blob.size <= 0 || blob.size > MAX_CHAT_IMAGE_BYTES) {
-    throw new Error("Chat image size is not allowed");
-  }
-
-  return {
-    contentType,
-    extension: CHAT_IMAGE_TYPES[contentType],
-  };
 }
 
 function normalizeTextMessageContent(content: string): string {
@@ -237,8 +228,14 @@ export async function sendTextMessage(
     if (error) throw error;
 
     return { data: data as Message, error: null };
-  } catch {
+  } catch (err) {
     console.error("Error sending text message.");
+    if (isRateLimitError(err)) {
+      return { data: null, error: new Error(MESSAGE_RATE_LIMIT_ERROR) };
+    }
+    if (isBlockedChatError(err)) {
+      return { data: null, error: new Error(MESSAGE_BLOCKED_ERROR) };
+    }
     return { data: null, error: new Error(MESSAGE_SEND_ERROR) };
   }
 }
@@ -279,8 +276,11 @@ export async function sendImageMessage(
     if (error) throw error;
 
     return { data: await hydrateMessageMedia(data as Message), error: null };
-  } catch {
+  } catch (err) {
     console.error("Error sending image message.");
+    if (isRateLimitError(err)) {
+      return { data: null, error: new Error(MESSAGE_RATE_LIMIT_ERROR) };
+    }
     return { data: null, error: new Error(MESSAGE_SEND_ERROR) };
   }
 }
@@ -538,22 +538,21 @@ export async function uploadChatImage(
     void userId;
     assertUuid(conversationId, "conversation ID");
 
-    // Convert image URI to blob
-    const response = await fetch(imageUri);
+    const sanitized = await sanitizePhotoForUpload(imageUri);
+    const response = await fetch(sanitized.uri);
     if (!response.ok) {
       throw new Error("Unable to read image");
     }
     const blob = await response.blob();
-    const { contentType, extension } = assertChatImageUpload(blob, imageUri);
 
     // Generate unique filename
-    const fileName = `${conversationId}/${Date.now()}_${authUserId}.${extension}`;
+    const fileName = `${conversationId}/${Date.now()}_${authUserId}.${sanitized.extension}`;
 
     // Upload to storage
     const { data, error: uploadError } = await supabase.storage
       .from("chat-images")
       .upload(fileName, blob, {
-        contentType,
+        contentType: sanitized.contentType,
         cacheControl: "3600",
         upsert: false,
       });
@@ -562,9 +561,19 @@ export async function uploadChatImage(
 
     const storedPath = data?.path || fileName;
     return { path: storedPath, error: null };
-  } catch {
+  } catch (err) {
     console.error("Error uploading image.");
-    return { path: null, error: new Error(CHAT_IMAGE_UPLOAD_ERROR) };
+    if (isRateLimitError(err)) {
+      return { path: null, error: new Error(CHAT_IMAGE_RATE_LIMIT_ERROR) };
+    }
+    return {
+      path: null,
+      error: new Error(
+        err instanceof Error && err.message === PHOTO_RULE_ERROR
+          ? PHOTO_RULE_ERROR
+          : CHAT_IMAGE_UPLOAD_ERROR,
+      ),
+    };
   }
 }
 

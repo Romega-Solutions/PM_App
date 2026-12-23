@@ -62,6 +62,17 @@ import { useAuthStore } from "@/src/stores/authStore";
 const TEXT_SECONDARY = "rgba(255, 255, 255, 0.74)";
 const TEXT_MUTED = "rgba(255, 255, 255, 0.56)";
 const SURFACE_BORDER = "rgba(239, 62, 120, 0.24)";
+const EMPTY_STRING_ARRAY: string[] = [];
+
+function dedupeProfilesById(items: ProfileCardData[]): ProfileCardData[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 function isMissingAuthSession(error: unknown) {
   return (
     typeof error === "object" &&
@@ -160,13 +171,13 @@ export const DiscoverScreen: React.FC = () => {
   );
   const [showMatchModal, setShowMatchModal] = useState(false);
   const passedSeedProfileIds = useDemoMatchingStore(
-    (state) => state.passedProfileIds || [],
+    (state) => state.passedProfileIds ?? EMPTY_STRING_ARRAY,
   );
   const matchedSeedProfileIds = useDemoMatchingStore(
-    (state) => state.matchedProfileIds || [],
+    (state) => state.matchedProfileIds ?? EMPTY_STRING_ARRAY,
   );
   const hiddenSeedProfileIds = useDemoMatchingStore(
-    (state) => state.hiddenProfileIds || [],
+    (state) => state.hiddenProfileIds ?? EMPTY_STRING_ARRAY,
   );
   const recordSeedPass = useDemoMatchingStore((state) => state.recordPass);
   const recordSeedMatch = useDemoMatchingStore((state) => state.recordMatch);
@@ -175,6 +186,9 @@ export const DiscoverScreen: React.FC = () => {
   const currentProfile = profiles[currentIndex] || null;
 
   const resetPositionRef = React.useRef<(() => void) | null>(null);
+  const swipedProfileIdsRef = React.useRef<Set<string>>(new Set());
+  const loadingMoreRef = React.useRef(false);
+  const hasMoreProfilesRef = React.useRef(true);
 
   const previewPan = React.useRef(new Animated.ValueXY()).current;
   const emptyPanHandlers = React.useMemo(() => ({}), []);
@@ -223,17 +237,53 @@ export const DiscoverScreen: React.FC = () => {
    * Load more profiles when running low
    */
   const loadMoreProfiles = useCallback(async () => {
-    if (!userId || usingSeedProfiles) return;
+    if (
+      !userId ||
+      usingSeedProfiles ||
+      loadingMoreRef.current ||
+      !hasMoreProfilesRef.current
+    ) {
+      return;
+    }
 
+    loadingMoreRef.current = true;
     try {
       const { data: dbProfiles } = await fetchDiscoverProfiles(userId, 10);
 
-      if (dbProfiles && dbProfiles.length > 0) {
-        const displayProfiles = dbProfiles.map(convertDBProfileToDisplay);
-        setProfiles((prev) => [...prev, ...displayProfiles]);
+      if (!dbProfiles || dbProfiles.length === 0) {
+        hasMoreProfilesRef.current = false;
+        return;
+      }
+
+      const displayProfiles = dedupeProfilesById(
+        dbProfiles.map(convertDBProfileToDisplay),
+      ).filter((profile) => !swipedProfileIdsRef.current.has(profile.id));
+
+      if (displayProfiles.length === 0) {
+        hasMoreProfilesRef.current = false;
+        return;
+      }
+
+      let addedNewProfile = false;
+      setProfiles((prev) => {
+        const existingIds = new Set(prev.map((profile) => profile.id));
+        const uniqueNewProfiles = displayProfiles.filter(
+          (profile) => !existingIds.has(profile.id),
+        );
+        if (uniqueNewProfiles.length === 0) {
+          return prev;
+        }
+        addedNewProfile = true;
+        return [...prev, ...uniqueNewProfiles];
+      });
+
+      if (!addedNewProfile) {
+        hasMoreProfilesRef.current = false;
       }
     } catch {
       console.error("Failed to load more profiles.");
+    } finally {
+      loadingMoreRef.current = false;
     }
   }, [userId, usingSeedProfiles]);
 
@@ -241,10 +291,25 @@ export const DiscoverScreen: React.FC = () => {
    * Load more profiles when running low
    */
   useEffect(() => {
+    if (
+      loading ||
+      usingSeedProfiles ||
+      !hasMoreProfilesRef.current ||
+      profiles.length === 0
+    ) {
+      return;
+    }
+
     if (profiles.length - currentIndex <= 2) {
       loadMoreProfiles();
     }
-  }, [currentIndex, loadMoreProfiles, profiles.length]);
+  }, [
+    currentIndex,
+    loadMoreProfiles,
+    loading,
+    profiles.length,
+    usingSeedProfiles,
+  ]);
 
   /**
    * Fetch user data and initial profiles
@@ -254,6 +319,9 @@ export const DiscoverScreen: React.FC = () => {
     setLoadError(null);
     setActionError(null);
     setCurrentIndex(0);
+    swipedProfileIdsRef.current = new Set();
+    loadingMoreRef.current = false;
+    hasMoreProfilesRef.current = true;
 
     try {
       // Get current user
@@ -289,8 +357,8 @@ export const DiscoverScreen: React.FC = () => {
         setUsingSeedProfiles(true);
       } else if (dbProfiles && dbProfiles.length > 0) {
         // Convert database profiles to display format
-        const displayProfiles: ProfileCardData[] = dbProfiles.map(
-          convertDBProfileToDisplay,
+        const displayProfiles: ProfileCardData[] = dedupeProfilesById(
+          dbProfiles.map(convertDBProfileToDisplay),
         );
         setProfiles(displayProfiles);
         setUsingSeedProfiles(false);
@@ -316,10 +384,14 @@ export const DiscoverScreen: React.FC = () => {
   }, [loadUserDataAndProfiles]);
 
   /**
-   * Move to next profile in stack
+   * Remove a swiped profile immediately from the local Discover deck
    */
-  const moveToNextProfile = useCallback(() => {
-    setCurrentIndex((prev) => prev + 1);
+  const removeProfileFromDeck = useCallback((profileId: string) => {
+    swipedProfileIdsRef.current.add(profileId);
+    setProfiles((current) =>
+      current.filter((profile) => profile.id !== profileId),
+    );
+    setCurrentIndex(0);
     setShowInfo(false);
     setActionError(null);
     setLastFailedAction(null);
@@ -373,8 +445,8 @@ export const DiscoverScreen: React.FC = () => {
         setShowMatchModal(true);
       }
 
-      // Move to next profile
-      moveToNextProfile();
+      // Remove liked profile immediately so it cannot stay on top of the deck
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to like profile.");
       setActionError(MATCHING_ERRORS.LIKE);
@@ -383,7 +455,7 @@ export const DiscoverScreen: React.FC = () => {
     } finally {
       setActionPending(false);
     }
-  }, [currentProfile, actionPending, userId, moveToNextProfile, showSeedMatch]);
+  }, [currentProfile, actionPending, userId, removeProfileFromDeck, showSeedMatch]);
 
   /**
    * Handle pass action
@@ -417,8 +489,8 @@ export const DiscoverScreen: React.FC = () => {
         return;
       }
 
-      // Move to next profile
-      moveToNextProfile();
+      // Remove passed profile immediately from the deck
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to pass profile.");
       setActionError(MATCHING_ERRORS.PASS);
@@ -431,7 +503,7 @@ export const DiscoverScreen: React.FC = () => {
     currentProfile,
     actionPending,
     userId,
-    moveToNextProfile,
+    removeProfileFromDeck,
     recordSeedPass,
     removeSeedProfileFromStack,
   ]);
@@ -473,8 +545,8 @@ export const DiscoverScreen: React.FC = () => {
         setShowMatchModal(true);
       }
 
-      // Move to next profile
-      moveToNextProfile();
+      // Remove super-liked profile immediately from the deck
+      removeProfileFromDeck(currentProfile.id);
     } catch {
       console.error("Failed to super like profile.");
       setActionError(MATCHING_ERRORS.SUPERLIKE);
@@ -483,7 +555,7 @@ export const DiscoverScreen: React.FC = () => {
     } finally {
       setActionPending(false);
     }
-  }, [currentProfile, actionPending, userId, moveToNextProfile, showSeedMatch]);
+  }, [currentProfile, actionPending, userId, removeProfileFromDeck, showSeedMatch]);
 
 
   const retryLastFailedAction = useCallback(() => {
@@ -763,6 +835,7 @@ export const DiscoverScreen: React.FC = () => {
         {/* Next Profile Card (Preview) */}
         {profiles[currentIndex + 1] && (
           <ProfileCard
+            key={`preview:${profiles[currentIndex + 1].id}`}
             profile={profiles[currentIndex + 1]}
             pan={previewPan}
             rotate={previewRotate}
@@ -775,6 +848,7 @@ export const DiscoverScreen: React.FC = () => {
         {/* Current Profile Card */}
         {currentProfile && (
           <ProfileCard
+            key={`current:${currentProfile.id}`}
             profile={currentProfile}
             pan={pan}
             rotate={rotate}
