@@ -68,6 +68,8 @@ const SURFACE_BORDER = "rgba(141,105,246,0.18)";
 const TEXT_SECONDARY = "rgba(255,255,255,0.75)";
 const TEXT_MUTED = "rgba(255,255,255,0.5)";
 
+const EMPTY_STRING_ARRAY: string[] = [];
+
 type ConversationFilter = "all" | "unread" | "online";
 
 const FILTER_OPTIONS: {
@@ -149,7 +151,7 @@ export const MessagesScreen: React.FC = () => {
     (state) => state.messagesByConversation,
   );
   const hiddenDemoConversationIds = useMessageStore(
-    (state) => state.hiddenDemoConversationIds || [],
+    (state) => state.hiddenDemoConversationIds ?? EMPTY_STRING_ARRAY,
   );
 
   // Get current user ID
@@ -267,9 +269,16 @@ export const MessagesScreen: React.FC = () => {
     };
   }, [seedSnackbarKey, seedSnackbarOpacity, usingSeedConversations]);
 
-  // Extract active users from online conversations
+  // Extract active users from online conversations, deduplicated by member ID
+  const seenActiveUserIds = new Set<string>();
   const activeUsers = displayConversations
-    .filter((conv) => conv.other_user?.is_active)
+    .filter((conv) => {
+      const otherUserId = conv.other_user?.id;
+      if (!conv.other_user?.is_active || !otherUserId) return false;
+      if (seenActiveUserIds.has(otherUserId)) return false;
+      seenActiveUserIds.add(otherUserId);
+      return true;
+    })
     .slice(0, 15)
     .map((conv) => ({
       id: conv.other_user.id,
@@ -350,9 +359,8 @@ export const MessagesScreen: React.FC = () => {
         userName: user.name,
         userImage: typeof user.image === "string" ? user.image : undefined,
         isOnline: "true",
-        ...(isSeedConversation
-          ? { conversationId: user.conversationId, isDemo: "true" }
-          : {}),
+        conversationId: user.conversationId,
+        ...(isSeedConversation ? { isDemo: "true" } : {}),
       },
     });
   };
@@ -520,7 +528,7 @@ export const MessagesScreen: React.FC = () => {
             >
               {activeUsers.map((user) => (
                 <ActiveUserCard
-                  key={user.id}
+                  key={`active-user:${user.id}`}
                   id={user.id}
                   name={user.name}
                   image={user.image}
@@ -603,7 +611,7 @@ export const MessagesScreen: React.FC = () => {
             <View style={styles.conversationsContainer}>
               {filteredConversations.map((conv) => (
                 <ConversationCard
-                  key={conv.id}
+                  key={`conversation:${conv.id}`}
                   conversationId={conv.id}
                   userId={conv.other_user.id}
                   userName={conv.other_user.first_name}

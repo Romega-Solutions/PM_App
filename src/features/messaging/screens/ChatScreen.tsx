@@ -15,7 +15,7 @@ import {
   UploadCloud,
   Video,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionSheetIOS,
   ActivityIndicator,
@@ -44,6 +44,11 @@ import {
   getSeedConversationPhotoSource,
   isSeedConversationId,
 } from "@/src/features/messaging/data/seedConversations";
+import { checkChatAccessBlocked } from "@/src/features/messaging/api/conversations.api";
+import {
+  MESSAGE_BLOCKED_ERROR,
+  MESSAGE_RATE_LIMIT_ERROR,
+} from "@/src/features/messaging/api/messages.api";
 import { useChatRealtime } from "@/src/features/messaging/hooks/useChatRealtime";
 import { useMessages } from "@/src/features/messaging/hooks/useMessages";
 import { useMessageUpload } from "@/src/features/messaging/hooks/useMessageUpload";
@@ -60,13 +65,18 @@ import { useMessageStore } from "@/src/stores/messageStore";
 // Brand Colors
 
 type ChatScreenParams = {
-  userId: string;
-  userName: string;
-  userImage?: string;
-  isOnline?: string;
-  conversationId?: string;
-  isDemo?: string;
+  userId?: string | string[];
+  userName?: string | string[];
+  userImage?: string | string[];
+  isOnline?: string | string[];
+  conversationId?: string | string[];
+  isDemo?: string | string[];
 };
+
+function firstParam(value?: string | string[]): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
 
 function getDateKey(dateString: string): string {
   return new Date(dateString).toDateString();
@@ -103,8 +113,15 @@ export default function ChatScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<ChatScreenParams>();
+  const paramUserId = firstParam(params.userId) ?? "";
+  const paramUserName = firstParam(params.userName);
+  const paramUserImage = firstParam(params.userImage);
+  const paramIsOnline = firstParam(params.isOnline);
+  const paramConversationId = firstParam(params.conversationId);
+  const paramIsDemo = firstParam(params.isDemo);
   const demoUserType = useAuthStore((state) => state.demoUserType);
   const inputRef = useRef<TextInput>(null);
+  const wasTypingRef = useRef(false);
 
   const handleSwipeToReply = useCallback(() => {
     inputRef.current?.focus();
@@ -118,7 +135,8 @@ export default function ChatScreen() {
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [createdConversationId, setCreatedConversationId] = useState<
     string | undefined
-  >(params.conversationId);
+  >(paramConversationId);
+  const [chatAccessBlocked, setChatAccessBlocked] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [safetyAction, setSafetyAction] = useState<
@@ -136,20 +154,24 @@ export default function ChatScreen() {
     (state) => state.hideDemoConversation,
   );
 
-  const userName = params.userName || "User";
-  const isOnline = params.isOnline === "true";
-  const recipientId = params.userId;
+  const userName = paramUserName || "User";
+  const isOnline = paramIsOnline === "true";
+  const recipientId = paramUserId;
   const isSafetyActionPending = safetyAction !== null;
   const hasDraftMessage = inputText.trim().length > 0;
-  const activeConversationId = params.conversationId ?? createdConversationId;
+  const activeConversationId = paramConversationId ?? createdConversationId;
   const isDemoChat =
-    params.isDemo === "true" ||
+    paramIsDemo === "true" ||
     Boolean(activeConversationId && isSeedConversationId(activeConversationId));
   const demoUserImage = activeConversationId
     ? getSeedConversationPhotoSource(activeConversationId, demoUserType)
     : null;
-  const chatUserImage = normalizeImageSource(
-    isDemoChat ? demoUserImage ?? params.userImage : params.userImage,
+  const chatUserImage = useMemo(
+    () =>
+      normalizeImageSource(
+        isDemoChat ? demoUserImage ?? paramUserImage : paramUserImage,
+      ),
+    [demoUserImage, isDemoChat, paramUserImage],
   );
   const defaultEmoji = String.fromCodePoint(0x1f60a);
   const messagingUserId = isDemoChat
@@ -163,19 +185,42 @@ export default function ChatScreen() {
       return;
     }
 
+    let cancelled = false;
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
+      if (!cancelled && data?.user) {
         setCurrentUserId(data.user.id);
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isDemoChat]);
 
   useEffect(() => {
-    if (params.conversationId) {
-      setCreatedConversationId(params.conversationId);
+    if (isDemoChat || !currentUserId || !recipientId) {
+      setChatAccessBlocked(false);
+      return;
+    }
+
+    let cancelled = false;
+    checkChatAccessBlocked(currentUserId, recipientId).then((blocked) => {
+      if (!cancelled) {
+        setChatAccessBlocked(blocked);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, isDemoChat, recipientId]);
+
+  useEffect(() => {
+    if (paramConversationId) {
+      setCreatedConversationId(paramConversationId);
       setIsDemoConversationClosed(false);
     }
-  }, [params.conversationId]);
+  }, [paramConversationId]);
 
   // Initialize messaging hooks
   const {
@@ -186,12 +231,13 @@ export default function ChatScreen() {
     sendImage: sendImageToDb,
     markAsRead,
     refresh,
+    catchUp,
     addMessage,
   } = useMessages({
     conversationId: activeConversationId,
     userId: messagingUserId,
     recipientId: recipientId || "",
-    autoLoad: true,
+    autoLoad: !chatAccessBlocked,
     demoUserType,
   });
   const isFirstMessageSetup = !activeConversationId && dbMessages.length === 0;
@@ -232,18 +278,26 @@ export default function ChatScreen() {
   } = useMessageUpload();
   const uploadProgressValue = Math.max(uploadProgress, uploading ? 5 : 0);
 
-  // Setup realtime subscriptions
-  const { sendTyping } = useChatRealtime({
-    conversationId: isDemoChat ? undefined : activeConversationId,
-    userId: messagingUserId,
-    recipientId: recipientId || "",
-    onNewMessage: (message) => {
+  const handleRealtimeMessage = useCallback(
+    (message: MessageType) => {
       addMessage(message);
       flatListRef.current?.scrollToEnd({ animated: true });
     },
-    onTyping: (typing) => {
-      setIsTyping(typing);
-    },
+    [addMessage],
+  );
+  const handleRealtimeTyping = useCallback((typing: boolean) => {
+    setIsTyping(typing);
+  }, []);
+
+  // Setup realtime subscriptions
+  const { sendTyping, isReconnecting } = useChatRealtime({
+    conversationId:
+      isDemoChat || chatAccessBlocked ? undefined : activeConversationId,
+    userId: messagingUserId,
+    recipientId: recipientId || "",
+    onNewMessage: handleRealtimeMessage,
+    onCatchUp: catchUp,
+    onTyping: handleRealtimeTyping,
   });
 
   useEffect(() => {
@@ -254,20 +308,23 @@ export default function ChatScreen() {
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
-    if (!showScrollFab) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
+    if (showScrollFab) return;
+    const timer = setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+    return () => clearTimeout(timer);
   }, [dbMessages, showScrollFab]);
 
   // Send typing indicator
   useEffect(() => {
     if (inputText.length > 0) {
+      wasTypingRef.current = true;
       sendTyping(true);
       const timer = setTimeout(() => sendTyping(false), 1000);
       return () => clearTimeout(timer);
-    } else {
+    }
+    if (wasTypingRef.current) {
+      wasTypingRef.current = false;
       sendTyping(false);
     }
   }, [inputText, sendTyping]);
@@ -290,8 +347,25 @@ export default function ChatScreen() {
       }
 
       flatListRef.current?.scrollToEnd({ animated: true });
-    } catch {
+    } catch (sendErr) {
       console.error("Error sending message.");
+      if (sendErr instanceof Error && sendErr.message === MESSAGE_BLOCKED_ERROR) {
+        setChatAccessBlocked(true);
+        setSendError(MESSAGE_BLOCKED_ERROR);
+        AccessibilityInfo.announceForAccessibility(MESSAGE_BLOCKED_ERROR);
+        Alert.alert("Messaging closed", MESSAGE_BLOCKED_ERROR);
+        return;
+      }
+      if (
+        sendErr instanceof Error &&
+        sendErr.message === MESSAGE_RATE_LIMIT_ERROR
+      ) {
+        setSendError(MESSAGE_RATE_LIMIT_ERROR);
+        AccessibilityInfo.announceForAccessibility(MESSAGE_RATE_LIMIT_ERROR);
+        Alert.alert("Slow down", MESSAGE_RATE_LIMIT_ERROR);
+        setInputText(messageText);
+        return;
+      }
       const recoveryMessage =
         "Message was not sent. Check your connection, review the text, and try again.";
       setSendError(recoveryMessage);
@@ -675,17 +749,17 @@ export default function ChatScreen() {
       params: {
         userId: recipientId,
         userName: userName,
-        userAvatar: params.userImage,
+        userAvatar: paramUserImage,
         conversationId: activeConversationId,
-        isOnline: params.isOnline,
+        isOnline: paramIsOnline,
         ...(isDemoChat ? { isDemo: "true" } : {}),
       },
     });
   }, [
     activeConversationId,
     isDemoChat,
-    params.isOnline,
-    params.userImage,
+    paramIsOnline,
+    paramUserImage,
     recipientId,
     router,
     userName,
@@ -698,17 +772,17 @@ export default function ChatScreen() {
       params: {
         userId: recipientId,
         userName: userName,
-        userAvatar: params.userImage,
+        userAvatar: paramUserImage,
         conversationId: activeConversationId,
-        isOnline: params.isOnline,
+        isOnline: paramIsOnline,
         ...(isDemoChat ? { isDemo: "true" } : {}),
       },
     });
   }, [
     activeConversationId,
     isDemoChat,
-    params.isOnline,
-    params.userImage,
+    paramIsOnline,
+    paramUserImage,
     recipientId,
     router,
     userName,
@@ -764,6 +838,30 @@ export default function ChatScreen() {
       userName,
     ],
   );
+
+  if (chatAccessBlocked) {
+    return (
+      <View
+        style={[styles.root, styles.centerContent]}
+        accessibilityRole="alert"
+      >
+        <View style={styles.errorIconWrap}>
+          <ShieldAlert size={30} color={ACCENT_PURPLE} strokeWidth={1.8} />
+        </View>
+        <Text style={styles.errorText}>Messaging is closed</Text>
+        <Text style={styles.errorSubtext}>{MESSAGE_BLOCKED_ERROR}</Text>
+        <TouchableOpacity
+          style={styles.retryButton}
+          onPress={() => router.replace("/messages")}
+          activeOpacity={0.86}
+          accessibilityRole="button"
+          accessibilityLabel="Return to messages"
+        >
+          <Text style={styles.retryButtonText}>Back to messages</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   // Show loading state
   if (loading && dbMessages.length === 0) {
@@ -952,6 +1050,17 @@ export default function ChatScreen() {
           </View>
         </View>
       </View>
+
+      {!isDemoChat && isReconnecting && (
+        <View
+          style={styles.reconnectingBanner}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel="Reconnecting chat"
+        >
+          <RefreshCw size={15} color={WHITE} strokeWidth={2.3} />
+          <Text style={styles.reconnectingText}>Reconnecting…</Text>
+        </View>
+      )}
 
       {isSafetyActionPending && (
         <View
@@ -1553,6 +1662,22 @@ const useStyles = makeStyles((theme) => {
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
+  },
+  reconnectingBanner: {
+    minHeight: 34,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "rgba(141, 105, 246, 0.28)",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(141, 105, 246, 0.42)",
+  },
+  reconnectingText: {
+    color: WHITE,
+    fontSize: 13,
+    fontFamily: "DMSans-SemiBold",
   },
   safetyBusyText: {
     color: WHITE,

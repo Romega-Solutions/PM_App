@@ -222,9 +222,37 @@ export const MATCHING_ERRORS = {
   PASS: "Pass did not save. Check your connection and try again.",
   UNDO: "Undo did not complete. Check your connection and try again.",
   SUPERLIKE: "Super like did not send. Check your connection and try again.",
+  RATE_LIMITED: "You are swiping too quickly. Wait a moment and try again.",
 } as const;
 
-const getSafeMatchingActionError = (action: MatchingAction): string => {
+const getCanonicalPairKey = (userA: string, userB: string): string =>
+  [userA, userB].sort().join(":");
+
+const getTimestampMs = (value?: string | null): number => {
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const isRateLimitError = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  const record = error as { code?: unknown; status?: unknown; message?: unknown };
+  if (record.code === "PT429" || record.status === 429) return true;
+  if (typeof record.message === "string") {
+    const lower = record.message.toLowerCase();
+    return lower.includes("too many") || lower.includes("rate_limited");
+  }
+  return false;
+};
+
+const getSafeMatchingActionError = (
+  action: MatchingAction,
+  error?: unknown,
+): string => {
+  if (isRateLimitError(error)) {
+    return MATCHING_ERRORS.RATE_LIMITED;
+  }
+
   if (action === "pass") {
     return MATCHING_ERRORS.PASS;
   }
@@ -362,7 +390,7 @@ export const likeProfile = async (
     });
 
     if (error) {
-      return { success: false, error: getSafeMatchingActionError("like") };
+      return { success: false, error: getSafeMatchingActionError("like", error) };
     }
 
     const result = (
@@ -409,7 +437,7 @@ export const passProfile = async (
     });
 
     if (error) {
-      return { success: false, error: getSafeMatchingActionError("pass") };
+      return { success: false, error: getSafeMatchingActionError("pass", error) };
     }
 
     return { success: true };
@@ -444,9 +472,30 @@ export const getMatches = async (
       return { data: [], error: null };
     }
 
+    // Mutual matches create two directional likes rows (A->B and B->A).
+    // Collapse them into one canonical row per unordered user pair, keeping the
+    // most recent timestamp so cards and keys stay unique.
+    const canonicalLikesByPair = new Map<string, (typeof likes)[number]>();
+    for (const like of likes) {
+      const pairKey = getCanonicalPairKey(like.from_user_id, like.to_user_id);
+      const existing = canonicalLikesByPair.get(pairKey);
+      if (
+        !existing ||
+        getTimestampMs(like.matched_at || like.created_at) >
+          getTimestampMs(existing.matched_at || existing.created_at)
+      ) {
+        canonicalLikesByPair.set(pairKey, like);
+      }
+    }
+    const canonicalLikes = Array.from(canonicalLikesByPair.values());
+
     // Get the matched user IDs (the other person in each match)
-    const matchedUserIds = likes.map((like) =>
-      like.from_user_id === userId ? like.to_user_id : like.from_user_id,
+    const matchedUserIds = Array.from(
+      new Set(
+        canonicalLikes.map((like) =>
+          like.from_user_id === userId ? like.to_user_id : like.from_user_id,
+        ),
+      ),
     );
 
     // Fetch profiles for all matched users
@@ -462,24 +511,34 @@ export const getMatches = async (
     // Combine likes with profiles. If the profile is no longer discoverable
     // because of privacy/blocking/moderation state, omit it instead of
     // returning a broken or misleading match card.
-    const matches: Match[] = likes.flatMap((like) => {
-      const matchedUserId =
-        like.from_user_id === userId ? like.to_user_id : like.from_user_id;
-      const profile = profiles?.find((p) => p.id === matchedUserId);
+    const seenProfileIds = new Set<string>();
+    const matches: Match[] = canonicalLikes
+      .flatMap((like) => {
+        const matchedUserId =
+          like.from_user_id === userId ? like.to_user_id : like.from_user_id;
+        if (seenProfileIds.has(matchedUserId)) {
+          return [];
+        }
+        const profile = profiles?.find((p) => p.id === matchedUserId);
 
-      if (!profile) {
-        return [];
-      }
+        if (!profile) {
+          return [];
+        }
 
-      return [
-        {
-          id: like.id,
-          profile,
-          matched_at: like.matched_at || like.created_at,
-          is_mutual: true,
-        },
-      ];
-    });
+        seenProfileIds.add(matchedUserId);
+        return [
+          {
+            id: like.id,
+            profile,
+            matched_at: like.matched_at || like.created_at,
+            is_mutual: true,
+          },
+        ];
+      })
+      .sort(
+        (left, right) =>
+          getTimestampMs(right.matched_at) - getTimestampMs(left.matched_at),
+      );
 
     return { data: matches, error: null };
   } catch {

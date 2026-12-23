@@ -18,7 +18,7 @@ const checks = [
     name: "Launch migration manifest",
     markers: [
       ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "00_complete_database_setup.sql"],
-      ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "04_production_core_hardening.sql"],
+      ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "04_production_security_hardening.sql"],
       ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "20260610090000_restore_legacy_security_primitives.sql"],
       ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "20260611120000_secure_send_message_rpc.sql"],
       ["supabase/LAUNCH_MIGRATION_MANIFEST.md", "20260611121000_harden_user_report_payload.sql"],
@@ -371,7 +371,8 @@ const checks = [
     markers: [
       ["supabase/migrations/20260610094806_add_pinaymate_storage_buckets.sql", "('profile-photos', 'profile-photos', TRUE)"],
       ["supabase/migrations/20260610094806_add_pinaymate_storage_buckets.sql", "('verification-docs', 'verification-docs', FALSE)"],
-      ["supabase/migrations/04_production_core_hardening.sql", "('chat-images', 'chat-images', false)"],
+      ["supabase/migrations/02_chat_schema_updates.sql", "('chat-images', 'chat-images', false)"],
+      ["supabase/migrations/04_production_security_hardening.sql", "WHERE id = 'chat-images'"],
       ["supabase/tests/04_safety_smoke_test.sql", "profile-photos bucket must exist as a public bucket"],
       ["supabase/tests/04_safety_smoke_test.sql", "verification-docs bucket must exist as a private bucket"],
       ["supabase/tests/04_safety_smoke_test.sql", "chat image policies must deny blocked conversations"],

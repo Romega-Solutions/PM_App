@@ -22,6 +22,10 @@ const CHAT_IMAGE_SIGNED_URL_TTL_SECONDS = 60 * 60;
 const MAX_TEXT_MESSAGE_LENGTH = 1000;
 const MESSAGE_SEND_ERROR =
   "Message did not send. Check your connection and try again.";
+export const MESSAGE_RATE_LIMIT_ERROR =
+  "You are sending messages too quickly. Wait a moment and try again.";
+export const MESSAGE_BLOCKED_ERROR =
+  "You can no longer message this member.";
 const SELF_MESSAGE_ERROR = "Choose a different member to message.";
 const MESSAGE_LOAD_ERROR =
   "Messages could not be loaded. Check your connection and try again.";
@@ -35,8 +39,31 @@ const MESSAGE_UNREAD_ERROR =
   "Unread message count could not be loaded. Check your connection and try again.";
 const CHAT_IMAGE_UPLOAD_ERROR =
   "Photo message did not upload. Check your connection and try again.";
+export const CHAT_IMAGE_RATE_LIMIT_ERROR =
+  "You are uploading photos too quickly. Wait a moment and try again.";
 const CHAT_IMAGE_DELETE_ERROR =
   "Photo message could not be removed. Check your connection and try again.";
+
+function isRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; status?: unknown; message?: unknown };
+  if (record.code === "PT429" || record.status === 429) return true;
+  if (typeof record.message === "string") {
+    const lower = record.message.toLowerCase();
+    return lower.includes("too many") || lower.includes("rate_limited");
+  }
+  return false;
+}
+
+function isBlockedChatError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; message?: unknown };
+  if (record.code !== "42501" || typeof record.message !== "string") {
+    return false;
+  }
+  const lower = record.message.toLowerCase();
+  return lower.includes("blocked") || lower.includes("mutual match");
+}
 
 function getChatImageStoragePath(imageUrlOrPath?: string | null): string | null {
   if (!imageUrlOrPath) return null;
@@ -201,8 +228,14 @@ export async function sendTextMessage(
     if (error) throw error;
 
     return { data: data as Message, error: null };
-  } catch {
+  } catch (err) {
     console.error("Error sending text message.");
+    if (isRateLimitError(err)) {
+      return { data: null, error: new Error(MESSAGE_RATE_LIMIT_ERROR) };
+    }
+    if (isBlockedChatError(err)) {
+      return { data: null, error: new Error(MESSAGE_BLOCKED_ERROR) };
+    }
     return { data: null, error: new Error(MESSAGE_SEND_ERROR) };
   }
 }
@@ -243,8 +276,11 @@ export async function sendImageMessage(
     if (error) throw error;
 
     return { data: await hydrateMessageMedia(data as Message), error: null };
-  } catch {
+  } catch (err) {
     console.error("Error sending image message.");
+    if (isRateLimitError(err)) {
+      return { data: null, error: new Error(MESSAGE_RATE_LIMIT_ERROR) };
+    }
     return { data: null, error: new Error(MESSAGE_SEND_ERROR) };
   }
 }
@@ -305,6 +341,43 @@ export async function getMessagesByConversationId(
     return { data: await hydrateMessagesMedia(data as Message[]), error: null };
   } catch {
     console.error("Error fetching messages by conversation.");
+    return { data: null, error: new Error(MESSAGE_LOAD_ERROR) };
+  }
+}
+
+export async function getMessagesAfterConversation(
+  conversationId: string,
+  newestCreatedAt?: string,
+): Promise<{ data: Message[] | null; error: Error | null }> {
+  try {
+    await getAuthenticatedUserId();
+    assertUuid(conversationId, "conversation ID");
+
+    let query = supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", conversationId);
+
+    if (newestCreatedAt) {
+      query = query.gt("created_at", newestCreatedAt);
+      const { data, error } = await query
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (error) throw error;
+      return { data: await hydrateMessagesMedia(data as Message[]), error: null };
+    }
+
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    return {
+      data: await hydrateMessagesMedia([...(data as Message[])].reverse()),
+      error: null,
+    };
+  } catch {
+    console.error("Error catching up conversation messages.");
     return { data: null, error: new Error(MESSAGE_LOAD_ERROR) };
   }
 }
@@ -488,12 +561,15 @@ export async function uploadChatImage(
 
     const storedPath = data?.path || fileName;
     return { path: storedPath, error: null };
-  } catch (error) {
+  } catch (err) {
     console.error("Error uploading image.");
+    if (isRateLimitError(err)) {
+      return { path: null, error: new Error(CHAT_IMAGE_RATE_LIMIT_ERROR) };
+    }
     return {
       path: null,
       error: new Error(
-        error instanceof Error && error.message === PHOTO_RULE_ERROR
+        err instanceof Error && err.message === PHOTO_RULE_ERROR
           ? PHOTO_RULE_ERROR
           : CHAT_IMAGE_UPLOAD_ERROR,
       ),

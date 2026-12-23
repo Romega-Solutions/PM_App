@@ -1239,6 +1239,19 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Authenticated reporter could not read own report';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.user_reports r
+    JOIN _pinaymate_smoke_users actor
+      ON actor.label = 'actor'
+     AND actor.id = r.reporter_id
+    WHERE r.source = 'chat'
+      AND r.reason = 'Smoke test report'
+      AND r.status = 'pending'
+  ) THEN
+    RAISE EXCEPTION 'submit_user_report did not default user_reports.status to pending';
+  END IF;
 END;
 $$;
 
@@ -1289,7 +1302,7 @@ BEGIN
      AND other_user.id = r.reported_user_id
     WHERE r.source = 'app'
       AND r.reason = 'Smoke invalid source report'
-      AND r.status IN ('open', 'reviewing')
+      AND r.status IN ('pending', 'reviewing')
   ) <> 1 THEN
     RAISE EXCEPTION 'Duplicate same-pair report was not merged into one open queue row';
   END IF;
@@ -1344,6 +1357,62 @@ END;
 $$;
 
 RESET ROLE;
+
+DO $$
+DECLARE
+  v_status_default TEXT;
+  v_status_check TEXT;
+BEGIN
+  SELECT pg_get_expr(ad.adbin, ad.adrelid)
+  INTO v_status_default
+  FROM pg_attribute a
+  LEFT JOIN pg_attrdef ad
+    ON ad.adrelid = a.attrelid
+   AND ad.adnum = a.attnum
+  WHERE a.attrelid = 'public.user_reports'::regclass
+    AND a.attname = 'status'
+    AND NOT a.attisdropped;
+
+  IF COALESCE(v_status_default, '') NOT LIKE '%pending%' THEN
+    RAISE EXCEPTION 'public.user_reports.status default must be pending, found: %', COALESCE(v_status_default, '<null>');
+  END IF;
+
+  SELECT pg_get_constraintdef(c.oid)
+  INTO v_status_check
+  FROM pg_constraint c
+  WHERE c.conrelid = 'public.user_reports'::regclass
+    AND c.conname = 'user_reports_status_check'
+    AND c.contype = 'c';
+
+  IF v_status_check IS NULL
+    OR v_status_check NOT LIKE '%pending%'
+    OR v_status_check LIKE '%open%'
+  THEN
+    RAISE EXCEPTION 'user_reports_status_check must allow pending and exclude open, found: %', COALESCE(v_status_check, '<missing>');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'user_reports'
+      AND policyname = 'Users can create own reports'
+  ) THEN
+    RAISE EXCEPTION 'Inert INSERT policy "Users can create own reports" must be dropped from public.user_reports';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND cmd = 'DELETE'
+      AND policyname = 'Users can delete own chat images'
+  ) THEN
+    RAISE EXCEPTION 'Missing owner-based DELETE policy "Users can delete own chat images" on storage.objects';
+  END IF;
+END;
+$$;
 
 DO $$
 DECLARE
