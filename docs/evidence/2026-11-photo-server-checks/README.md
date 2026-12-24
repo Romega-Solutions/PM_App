@@ -1,4 +1,4 @@
-# Ticket #46: server-side photo checks (evidence)
+# Server-side photo checks and private profile photos (evidence)
 
 Date: 2026-11-21 (updated 2026-12-04 after Sir Duane's review)
 Owner: Kirk Gamo. Reviewer: Duane Vargas.
@@ -20,14 +20,14 @@ Declared types the function accepts as input: the four above plus `image/jpg`, `
 `application/octet-stream`. The stored type always comes from the file bytes. HEIF/HEIC is stored as
 `image/heic` with a `.heic` extension.
 
-Client caps are Belle's mobile task (they are still 6 MB at `fc903cc`). The server does not depend on them.
+Client caps were updated in the mobile photo privacy PR (#36). The server does not depend on them.
 
 ## 2. What changed
 
 - `supabase/migrations/20261121120000_private_profile_photos.sql`
   - `profile-photos`: `public = false`, `file_size_limit = 10485760`, `allowed_mime_types` = the four types.
   - Drops every PERMISSIVE storage policy that names `profile-photos` (known names plus any drift, for example
-    `Anyone can view profile photos` / `Users can update own profile photos` from `04_production_core_hardening.sql`,
+    `Anyone can view profile photos` / `Users can update own profile photos` from `04_production_security_hardening.sql`,
     which a local rebuild creates). RESTRICTIVE policies (PR #30's upload rate limit) are kept.
   - Members can no longer INSERT or UPDATE objects in `profile-photos`. The Edge Function is the only writer.
   - `Users can delete own profile photos` (own folder) is recreated.
@@ -155,52 +155,38 @@ The proof script refuses any URL that is not `http://127.0.0.1` or `http://local
 5. As member B (A is verified + active), Discover shows A's photo. Block A as B: B's next load cannot sign A's photo.
 6. Expiry: `supabase.storage.from('profile-photos').createSignedUrl(path, 5)` as B, open the link (200), wait 10 s, open it again: 400 `InvalidJWT`.
 
-## 6. Rollout: one window, date to be confirmed
+## 6. Rollout: strict sequence
 
-**Window date: to be confirmed.** Kirk will agree it with Belle and Sir Duane (the Nov 30 - Dec 3 window has passed).
-Nothing runs on production before then.
+Confirmed rollout decisions:
+- **OCR plan:** Stay on the free OCR.space plan (1 MB per-file cap enforced in both `ocr` Edge Function and `ocrService.ts`).
+- **Prerequisites already merged on `main`:** PR #30 (rate limits), PR #36 (mobile photo privacy), PR #41 (chat/matching fixes), PR #42 (migration alignment), and PR #32 (signup geo hook). `supabase/config.toml` keeps both `[functions.profile-photo-ingest]` and `[functions.before-user-created]`.
+- **Supabase auto-deploy:** GitHub "Deploy to production" is active on `PM_App` `main`. Merging this PR applies `20261121120000_private_profile_photos.sql` right away (because its timestamp `20261121120000` precedes `20261222092000`, confirm in migration history whether `--include-all` is needed).
 
-### Before the window (merge gates)
+### Rollout order
 
-1. **Do not merge until Sir Duane confirms the Supabase "Deploy to production" setting** (GitHub integration).
-   If it is on, merging to `main` applies the migration right away, which would make step 1 and step 3 below
-   happen together, before the function exists. Then the window must start with the function deploy, or the
-   setting is switched off for this merge.
-2. **Merge order: PR #30 (rate limits) first, then this PR.** PR #30's migration `20261121100000` sorts before this
-   one (`20261121120000`); applying them the other way round needs `db push --include-all`. If this PR lands first
-   anyway, the upload limit falls back to counting files (still 20/hour, 40/day) until PR #30 is applied.
-3. If PR #32 (geo-lock, ticket #48) merges first, `supabase/config.toml` conflicts: keep both
-   `[functions.*]` blocks (`profile-photo-ingest` and #32's function).
-4. Belle has the mobile update (#45 / PR #36 on top of this PR's upload and read path) built and ready to ship
-   in the same hour.
-
-### In the window (all within one hour)
-
-| Step | What | Who | Notes |
-|---|---|---|---|
-| 1 | Merge this PR. The web app goes live; it reads both old public URLs and new paths and uploads through the function. | Kirk (after Sir Duane approves) | Web uploads fail until step 2 (function not deployed yet). Keep 1 → 3 to minutes. |
-| 2 | `supabase functions deploy profile-photo-ingest` | Kirk | Uploads still fail until step 3: the function needs `claim_profile_photo_ingest`, which only exists after the migration (503 "unavailable"). |
-| 3 | Apply migration `20261121120000_private_profile_photos.sql` (bucket goes private). | Kirk | From here web uploads work. |
-| 4 | Belle ships the mobile update (store/TestFlight build or OTA). | Belle | Within the same hour. |
-| 5 | Backfill + URL rewrite (runbook below), right after step 3. | Kirk, with Sir Duane's OK on the day | Record the counts. |
-| 6 | Production check (section 5 steps 1-6 on production) and post it on Task #46. | Kirk | |
+| Step | What | Notes |
+|---|---|---|
+| 1 | Deploy `profile-photo-ingest` and updated `ocr` Edge Functions to production (`prxykmkexfovbiatylue`) **FIRST**. | Do this before merging so the ingest endpoint exists when the bucket flips private. |
+| 2 | Merge PR #31. | Auto-applies `20261121120000_private_profile_photos.sql` (bucket becomes private) and ships the dual-read web app. Verify migration history. |
+| 3 | Immediately run URL rewrite SQL (`supabase/manual-repair-scripts/20261121_rewrite_profile_photo_urls_to_paths.sql`, sections 1-3) and metadata backfill (`scripts/backfill-profile-photo-metadata.mjs`, dry run then `--apply`) on production. | Record all counts below. |
+| 4 | Post-rollout verification: run section 5 checks, verify signed URLs load, confirm fresh JPEG and real-iPhone HEIC uploads work, and verify 429 at upload limit. | |
 
 ### What testers on the old app see until they update
 
-From step 3 until they install Belle's update:
+From step 2 until they install the updated build (with PR #36 and this PR):
 - **Photos do not show.** The old app loads public URLs, and the bucket is private now, so every profile photo
   (Discover, Likes, Matches, Messages, their own profile) comes back as a broken / empty image.
 - **Uploading a photo fails** with the existing "Profile photo did not save" message (direct uploads are closed).
 - Nothing else changes: sign-in, chat text, likes and matching keep working.
-- The web app is not affected (it is already updated at step 1).
+- The web app is not affected (it is updated at step 2).
 
 Suggested note to testers before the window: "Profile photos will be blank in the app for a short time today.
 Please update the app when the new build is out."
 
-### Production runbook: backfill + URL rewrite (right after step 3)
+### Production runbook: backfill + URL rewrite (right after step 2)
 
-Run from Kirk's machine with the production service role key in the shell only (never committed or pasted).
-Record every count in the table below **and** in the Task #46 production-check comment.
+Run with the production service role key in the shell only (never committed or pasted).
+Record every count in the table below.
 
 1. Backfill dry run: `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/backfill-profile-photo-metadata.mjs`.
    Record the last JSON line (`scanned`, `clean`, `wouldStrip`, `review`). Any `review` lines: stop and look at
@@ -251,8 +237,8 @@ COMMIT;
   rewrite already ran, section 4 of the rewrite script restores the old URL arrays from
   `profile_photos_url_backup_20261121`. Stripped EXIF cannot be restored (by design).
 
-## 8. Open questions for Sir Duane
+## 8. Confirmed decisions
 
-1. Supabase "Deploy to production" setting: on or off? (Merge waits for this.)
-2. Which OCR.space plan do we have? The OCR cap is now 1 MB (free plan). If we are on a paid plan the cap can go up.
-3. Window date (Kirk to agree with Belle and Sir Duane).
+1. Supabase "Deploy to production" is active on `main`; deploy `profile-photo-ingest` and `ocr` Edge Functions before merging.
+2. OCR.space stays on the free plan (1 MB cap per file enforced server-side and client-side).
+3. Perform a fresh real-iPhone HEIC + JPEG photo retest post-rollout.

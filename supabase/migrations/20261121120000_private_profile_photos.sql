@@ -1,4 +1,4 @@
--- Ticket #46: server-side photo checks and private profile photos.
+-- Server-side photo checks and private profile photos.
 --
 -- Before: `profile-photos` was a public bucket, any signed-in member could
 -- upload straight into their folder with any size/type, and profiles.photos
@@ -96,7 +96,7 @@ REVOKE ALL ON FUNCTION public.profile_photo_storage_path(TEXT) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.profile_photo_storage_path(TEXT) TO authenticated, service_role;
 
 COMMENT ON FUNCTION public.profile_photo_storage_path(TEXT) IS
-  'Ticket #46: normalises a profiles.photos entry (path, public URL or signed URL) to a profile-photos storage path, or NULL.';
+  'Normalises a profiles.photos entry (path, public URL or signed URL) to a profile-photos storage path, or NULL.';
 
 -- Storage SELECT rule for profile photos. Runs as the definer so it can read
 -- profiles/likes/blocks, but always decides for auth.uid().
@@ -178,7 +178,7 @@ REVOKE ALL ON FUNCTION public.can_view_profile_photo(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_view_profile_photo(TEXT) TO authenticated;
 
 COMMENT ON FUNCTION public.can_view_profile_photo(TEXT) IS
-  'Ticket #46: storage SELECT rule for profile-photos. Own photos, or listed photos of a discoverable or mutually matched member, never across a block.';
+  'Storage SELECT rule for profile-photos. Own photos, or listed photos of a discoverable or mutually matched member, never across a block.';
 
 -- Per-member upload limit for the ingest function (service role only).
 --
@@ -286,7 +286,7 @@ REVOKE ALL ON FUNCTION public.claim_profile_photo_ingest(UUID) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.claim_profile_photo_ingest(UUID) TO service_role;
 
 COMMENT ON FUNCTION public.claim_profile_photo_ingest(UUID) IS
-  'Ticket #46: upload rate limit for the profile-photo-ingest Edge Function (PR #30 events: 20/hour, 40/day; one event per upload). Service role only.';
+  'Upload rate limit for the profile-photo-ingest Edge Function (PR #30 events: 20/hour, 40/day; one event per upload). Service role only.';
 
 -- profiles.photos write rule (client writes only; service role / SQL editor
 -- writes, e.g. the one-time URL rewrite, are not checked).
@@ -364,7 +364,7 @@ CREATE TRIGGER enforce_profile_photo_paths
   EXECUTE FUNCTION public.enforce_profile_photo_paths();
 
 COMMENT ON FUNCTION public.enforce_profile_photo_paths() IS
-  'Ticket #46: client writes to profiles.photos are stored as own-folder storage paths (max 6); new paths must exist in profile-photos.';
+  'Client writes to profiles.photos are stored as own-folder storage paths (max 6); new paths must exist in profile-photos.';
 
 -- -------------------------------------------------------------------
 -- Storage policies
@@ -380,7 +380,7 @@ DROP POLICY IF EXISTS "Anyone can view profile photos" ON storage.objects;
 DROP POLICY IF EXISTS "Members can view visible profile photos" ON storage.objects;
 
 -- Any other PERMISSIVE policy that names this bucket (drift between the
--- repo and production, e.g. policies from 04_production_core_hardening.sql
+-- repo and production, e.g. policies from 04_production_security_hardening.sql
 -- or ones added in the dashboard) would widen access, so drop those too.
 -- RESTRICTIVE policies (such as the PR #30 upload rate limit) only narrow
 -- access and are kept.

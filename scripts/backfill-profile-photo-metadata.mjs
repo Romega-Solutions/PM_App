@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ticket #46: strip EXIF / GPS from profile photos that were uploaded before
+ * Strip EXIF / GPS from profile photos that were uploaded before
  * the profile-photo-ingest Edge Function existed.
  *
  * Uses the same stripper as the Edge Function

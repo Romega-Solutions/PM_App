@@ -1,4 +1,4 @@
-// Ticket #46 + PR #30: LOCAL proof of the profile photo upload limit (20 per hour, 40 per day),
+// PR #30 + profile-photo-ingest: LOCAL proof of the profile photo upload limit (20 per hour, 40 per day),
 // counted once per upload. Runs against a local Supabase stack only (refuses any other URL).
 // Needs: API_URL, ANON_KEY, SERVICE_ROLE_KEY (from `supabase status -o env`, local demo keys),
 // DB_CONTAINER (for example supabase_db_pm46), FIXTURES_DIR with gps.jpg (make-fixtures.cjs).

@@ -1,4 +1,4 @@
-// Builds GPS-tagged test photos (fake Manila coordinates) for the ticket #46 local proof.
+// Builds GPS-tagged test photos (fake Manila coordinates) for the local photo check proof.
 const fs = require("fs");
 const path = require("path");
 // Run from the repo root after `npm i --no-save exifr@7.1.3`. Writes to ./tmp-photo-fixtures.
@@ -9,7 +9,7 @@ const out = process.env.FIXTURES_DIR || path.resolve("tmp-photo-fixtures");
 fs.mkdirSync(out, { recursive: true });
 
 const exif = {
-  IFD0: { Make: "ProofCam", Model: "Ticket46", ImageDescription: "GPS proof" },
+  IFD0: { Make: "ProofCam", Model: "PhotoProof", ImageDescription: "GPS proof" },
   IFD3: {
     GPSLatitudeRef: "N",
     GPSLatitude: "14/1 35/1 58/1",

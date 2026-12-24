@@ -1,11 +1,11 @@
 -- ===================================================================
--- Ticket #46: one-time rewrite of profiles.photos public URLs to paths
+-- One-time rewrite of profiles.photos public URLs to storage paths
 -- ===================================================================
 -- DO NOT run on production without Duane's OK.
 -- Run in this order, in the Supabase SQL editor (service role), AFTER
 -- migration 20261121120000_private_profile_photos.sql is applied.
 --
--- The app (from the ticket #46 PR on) reads both forms (dual-read), so this
+-- The app reads both forms (dual-read), so this
 -- rewrite is cleanup, not a hard requirement for the bucket flip. It makes the
 -- data match the new contract: profiles.photos holds storage paths only.
 --
@@ -14,7 +14,7 @@
 
 
 -- -------------------------------------------------------------------
--- SECTION 1: PREVIEW (read-only). Paste the counts in the PR / ticket.
+-- SECTION 1: PREVIEW (read-only). Record the counts before running section 2.
 -- -------------------------------------------------------------------
 SELECT
   COUNT(*) AS profiles_with_photos,

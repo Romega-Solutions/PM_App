@@ -1,4 +1,4 @@
-// Ticket #46 LOCAL proof. Runs against a local Supabase stack only (refuses any other URL).
+// Local proof for server-side photo checks. Runs against a local Supabase stack only (refuses any other URL).
 // Keys come from `supabase status -o env` (local demo keys) via the environment.
 import fs from "node:fs";
 import path from "node:path";

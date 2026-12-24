@@ -1,5 +1,5 @@
 /**
- * Profile photo references and signed display URLs (ticket #46).
+ * Profile photo references and signed display URLs.
  *
  * The `profile-photos` bucket is private. profiles.photos stores storage
  * paths (`<user id>/<timestamp>-<uuid>.<ext>`). Older rows can still hold the

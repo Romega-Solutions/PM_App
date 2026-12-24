@@ -32,7 +32,7 @@ const corsHeaders = {
 
 // 1 MB: the OCR.space free plan rejects files over 1 MB, so a bigger file would
 // only fail later at the provider with the generic OCR error. The phone must
-// shrink ID photos below 1 MB before sending them (ticket #46 review). Raise
+// shrink ID photos below 1 MB before sending them. Raise
 // this only if the OCR plan changes.
 const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const OCR_PROVIDER_URL =

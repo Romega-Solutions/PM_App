@@ -4,6 +4,7 @@ import {
   fetchDiscoverProfiles,
   getMatches,
   likeProfile,
+  MATCHING_ERRORS,
   passProfile,
   superLikeProfile,
   undoLastSwipe,
@@ -460,6 +461,23 @@ describe("likeProfile", () => {
     );
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
+
+  it("returns a friendly rate-limit error on PT429", async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({
+      data: null,
+      error: {
+        code: "PT429",
+        message: "Too many requests. Please wait and try again.",
+      },
+    });
+
+    const result = await likeProfile(mockFromUserId, mockToUserId);
+
+    expect(result).toEqual({
+      success: false,
+      error: MATCHING_ERRORS.RATE_LIMITED,
+    });
+  });
 });
 describe("passProfile", () => {
   const mockFromUserId = "11111111-1111-4111-8111-111111111111";
@@ -523,6 +541,23 @@ describe("passProfile", () => {
     expect(result).toEqual({ success: true });
     expect(supabase.rpc).toHaveBeenCalledWith("pass_profile", {
       p_to_user_id: mockToUserId,
+    });
+  });
+
+  it("returns a friendly rate-limit error on PT429", async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({
+      data: null,
+      error: {
+        code: "PT429",
+        message: "Too many requests. Please wait and try again.",
+      },
+    });
+
+    const result = await passProfile(mockFromUserId, mockToUserId);
+
+    expect(result).toEqual({
+      success: false,
+      error: MATCHING_ERRORS.RATE_LIMITED,
     });
   });
 });
@@ -607,6 +642,56 @@ describe("getMatches", () => {
       "visible-match",
       "hidden-match",
     ]);
+  });
+
+  it("collapses two directional mutual likes rows into one canonical match", async () => {
+    const likes = [
+      {
+        id: "like-a-to-f",
+        from_user_id: "user-a",
+        to_user_id: "user-f",
+        matched_at: "2026-12-19T10:00:00.000Z",
+        created_at: "2026-12-19T09:00:00.000Z",
+      },
+      {
+        id: "like-f-to-a",
+        from_user_id: "user-f",
+        to_user_id: "user-a",
+        matched_at: "2026-12-19T10:05:00.000Z",
+        created_at: "2026-12-19T09:05:00.000Z",
+      },
+    ];
+    const kylaProfile = {
+      id: "user-f",
+      first_name: "Kyla",
+      age: 26,
+      gender: "female",
+      user_type: "filipina",
+      photos: [],
+    };
+    const likesQuery = createQueryMock({ data: likes, error: null });
+    const profilesQuery = createQueryMock({
+      data: [kylaProfile],
+      error: null,
+    });
+
+    (supabase.from as jest.Mock).mockImplementation((table: string) => {
+      if (table === "likes") return likesQuery;
+      if (table === "discoverable_profiles") return profilesQuery;
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    const result = await getMatches("user-a");
+
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(1);
+    expect(result.data?.[0]).toEqual({
+      id: "like-f-to-a",
+      profile: kylaProfile,
+      matched_at: "2026-12-19T10:05:00.000Z",
+      is_mutual: true,
+    });
+    expect(profilesQuery.in).toHaveBeenCalledWith("id", ["user-f"]);
   });
 });
 
