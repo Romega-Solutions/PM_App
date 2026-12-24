@@ -1,0 +1,17 @@
+# 2026-12-04, local stack pm46: main (incl. #24-#34) + PR #28 + PR #30 local (10c2d01, 1b477f6) + this branch
+# node docs/evidence/2026-11-photo-server-checks/proof-rate-limit-local.mjs
+PASS  PR #30 rules for storage_upload:profile-photos  -- 3600s/20, 86400s/40
+PASS  PR #30 AFTER INSERT trigger rate_limit_storage_upload present  -- 1
+PASS  hourly: uploads 1-20 accepted  -- 200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200
+PASS  hourly: upload 21 blocked (429, 1-hour rule)  -- 429 Retry-After=3598 {"error":"Too many photo uploads. Please wait and try again.","code":"rate_limited"}
+PASS  hourly: claim result names the 1-hour rule  -- {"limit": 20, "action": "storage_upload:profile-photos", "allowed": false, "window_seconds": 3600, "retry_after_seconds": 3598}
+PASS  hourly: counted once per upload (20 events for 20 stored photos)  -- events=20; objects: 20 rows, owner_id null: 20
+PASS  hourly: after deleting a photo, upload is still blocked  -- delete=ok then 429
+PASS  daily: with 30 uploads earlier today, uploads 31-40 accepted  -- 200,200,200,200,200,200,200,200,200,200
+PASS  daily: upload 41 blocked (429, 1-day rule; only 10 in the last hour)  -- 429 Retry-After=79200 {"error":"Too many photo uploads. Please wait and try again.","code":"rate_limited"}
+PASS  daily: claim result names the 1-day rule  -- {"limit": 40, "action": "storage_upload:profile-photos", "allowed": false, "window_seconds": 86400, "retry_after_seconds": 79200}
+PASS  daily: 40 events (30 earlier + 10 now), nothing double counted  -- events=40; objects: 10 rows, owner_id null: 10
+PASS  direct member upload to profile-photos still blocked  -- new row violates row-level security policy
+PASS  member cannot call claim_profile_photo_ingest  -- permission denied for function claim_profile_photo_ingest
+
+13/13 checks passed

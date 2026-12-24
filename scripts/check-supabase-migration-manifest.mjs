@@ -41,6 +41,7 @@ const expectedOrder = [
   "20260611144000_final_release_security_hardening.sql",
   "20261120090000_harden_legacy_security_definer_helpers.sql",
   "20261121100000_add_server_side_rate_limits.sql",
+  "20261121120000_private_profile_photos.sql",
   "20261121140000_add_signup_geo_signals.sql",
   "20261204090000_schedule_signup_signal_cleanup.sql",
   "20261222090000_align_conversation_helper_bodies.sql",

@@ -149,7 +149,8 @@ ON CONFLICT (id) DO UPDATE SET
 UPDATE public.rate_limit_rules SET max_count = 3
 WHERE (action, window_seconds) IN (
   ('message_send', 60), ('like', 60), ('pass', 60),
-  ('storage_upload:profile-photos', 3600)
+  ('storage_upload:profile-photos', 3600),
+  ('storage_upload:verification-docs', 3600)
 );
 UPDATE public.rate_limit_rules SET max_count = 1
 WHERE (action, window_seconds) IN (
@@ -284,91 +285,164 @@ END;
 $$;
 
 -- -------------------------------------------------------------------
--- 6. Storage uploads: 3 profile photos allowed, 4th blocked
+-- 6. Storage uploads:
+--    - profile-photos is private and written only by profile-photo-ingest
+--      (direct member INSERT is denied; claim_profile_photo_ingest enforces
+--      the 20/hour and 40/day rules using rate_limit_events).
+--    - verification-docs still accepts direct member uploads, proving the
+--      RESTRICTIVE policy and rate_limit_storage_upload trigger.
 -- -------------------------------------------------------------------
 SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'c'), TRUE);
-INSERT INTO storage.objects (bucket_id, name, owner_id)
-SELECT 'profile-photos', (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-' || g || '.jpg',
-  (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
-FROM generate_series(1, 3) g;
-SELECT 'c uploaded 3 profile photos' AS step;
-SELECT pg_temp.expect_rate_limited(
-  format(
-    'INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES (%L, %L, %L)',
-    'profile-photos',
-    (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-4.jpg',
-    (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
-  ),
-  'profile photo upload #4 within an hour',
-  '42501'
-);
+DO $$
+BEGIN
+  IF has_function_privilege('authenticated', 'public.claim_profile_photo_ingest(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'claim_profile_photo_ingest must not be executable by authenticated';
+  END IF;
+  RAISE NOTICE 'PASS authenticated cannot execute claim_profile_photo_ingest';
+END;
+$$;
+DO $$
+DECLARE
+  v_c UUID := (SELECT id FROM pg_temp._rl_users WHERE label = 'c');
+  v_state TEXT;
+  v_message TEXT;
+BEGIN
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name, owner_id)
+    VALUES ('profile-photos', v_c::TEXT || '/rl44-direct.jpg', v_c::TEXT);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
+  END;
 
--- 6b. Deleting an upload does not free the quota: the event stays.
+  IF v_state IS DISTINCT FROM '42501' THEN
+    RAISE EXCEPTION 'direct member INSERT into private profile-photos must fail with 42501, got % (%)',
+      COALESCE(v_state, 'success'), v_message;
+  END IF;
+  RAISE NOTICE 'PASS direct member INSERT into private profile-photos denied: sqlstate=% message=%',
+    v_state, v_message;
+END;
+$$;
+
+-- 6a. Hourly profile photo cap via claim_profile_photo_ingest (service_role).
 RESET ROLE;
+DO $$
+DECLARE
+  v_c UUID := (SELECT id FROM pg_temp._rl_users WHERE label = 'c');
+  v_res JSONB;
+  i INTEGER;
+BEGIN
+  FOR i IN 1..3 LOOP
+    v_res := public.claim_profile_photo_ingest(v_c);
+    IF COALESCE((v_res->>'allowed')::BOOLEAN, FALSE) IS NOT TRUE THEN
+      RAISE EXCEPTION 'expected claim % of 3 to be allowed, got %', i, v_res;
+    END IF;
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('profile-photos', v_c::TEXT || '/rl44-' || i || '.jpg');
+  END LOOP;
+
+  v_res := public.claim_profile_photo_ingest(v_c);
+  IF COALESCE((v_res->>'allowed')::BOOLEAN, TRUE) IS NOT FALSE
+    OR (v_res->>'window_seconds')::INTEGER IS DISTINCT FROM 3600
+  THEN
+    RAISE EXCEPTION 'expected claim 4 within an hour to be denied (window 3600), got %', v_res;
+  END IF;
+  RAISE NOTICE 'PASS profile photo claim #4 blocked (hourly cap): %', v_res;
+END;
+$$;
+
+-- 6b. Deleting a profile photo does not free the quota: the event stays.
 SET LOCAL storage.allow_delete_query = 'true';
 DELETE FROM storage.objects
 WHERE bucket_id = 'profile-photos'
   AND name = (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-1.jpg';
 DO $$
+DECLARE
+  v_c UUID := (SELECT id FROM pg_temp._rl_users WHERE label = 'c');
+  v_res JSONB;
 BEGIN
   IF (
     SELECT COUNT(*) FROM storage.objects
     WHERE bucket_id = 'profile-photos'
-      AND owner_id = (SELECT id::TEXT FROM pg_temp._rl_users WHERE label = 'c')
+      AND name LIKE v_c::TEXT || '/rl44-%'
   ) <> 2 THEN
     RAISE EXCEPTION 'expected c to have 2 profile photos after the delete';
   END IF;
-  RAISE NOTICE 'PASS c deleted one profile photo (2 left)';
+
+  v_res := public.claim_profile_photo_ingest(v_c);
+  IF COALESCE((v_res->>'allowed')::BOOLEAN, TRUE) IS NOT FALSE THEN
+    RAISE EXCEPTION 'deleting a profile photo must not free ingest quota, got %', v_res;
+  END IF;
+  RAISE NOTICE 'PASS deleting a profile photo did not free quota: %', v_res;
 END;
 $$;
+
+-- 6c. Daily profile photo cap via claim_profile_photo_ingest. Hourly rule is
+-- raised and daily rule lowered to 2 here (rolled back at the end).
+UPDATE public.rate_limit_rules SET max_count = 100
+WHERE action = 'storage_upload:profile-photos' AND window_seconds = 3600;
+UPDATE public.rate_limit_rules SET max_count = 2
+WHERE action = 'storage_upload:profile-photos' AND window_seconds = 86400;
+DO $$
+DECLARE
+  v_b UUID := (SELECT id FROM pg_temp._rl_users WHERE label = 'b');
+  v_res JSONB;
+  i INTEGER;
+BEGIN
+  FOR i IN 1..2 LOOP
+    v_res := public.claim_profile_photo_ingest(v_b);
+    IF COALESCE((v_res->>'allowed')::BOOLEAN, FALSE) IS NOT TRUE THEN
+      RAISE EXCEPTION 'expected daily claim % of 2 to be allowed, got %', i, v_res;
+    END IF;
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('profile-photos', v_b::TEXT || '/rl44-day-' || i || '.jpg');
+  END LOOP;
+
+  v_res := public.claim_profile_photo_ingest(v_b);
+  IF COALESCE((v_res->>'allowed')::BOOLEAN, TRUE) IS NOT FALSE
+    OR (v_res->>'window_seconds')::INTEGER IS DISTINCT FROM 86400
+  THEN
+    RAISE EXCEPTION 'third upload of the day should hit the daily rule (86400s), got %', v_res;
+  END IF;
+  RAISE NOTICE 'PASS daily profile photo cap blocked claim #3: %', v_res;
+END;
+$$;
+
+-- 6d. Direct Storage upload trigger & RESTRICTIVE policy on verification-docs.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'c'), TRUE);
+INSERT INTO storage.objects (bucket_id, name, owner_id)
+SELECT 'verification-docs', (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-ver-' || g || '.jpg',
+  (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
+FROM generate_series(1, 3) g;
+SELECT 'c uploaded 3 verification docs' AS step;
+SELECT pg_temp.expect_rate_limited(
+  format(
+    'INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES (%L, %L, %L)',
+    'verification-docs',
+    (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-ver-4.jpg',
+    (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
+  ),
+  'verification doc upload #4 within an hour',
+  '42501'
+);
+
+RESET ROLE;
+SET LOCAL storage.allow_delete_query = 'true';
+DELETE FROM storage.objects
+WHERE bucket_id = 'verification-docs'
+  AND name = (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-ver-1.jpg';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'c'), TRUE);
 SELECT pg_temp.expect_rate_limited(
   format(
     'INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES (%L, %L, %L)',
-    'profile-photos',
-    (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-after-delete.jpg',
+    'verification-docs',
+    (SELECT id::TEXT FROM _rl_users WHERE label = 'c') || '/rl44-ver-after-delete.jpg',
     (SELECT id::TEXT FROM _rl_users WHERE label = 'c')
   ),
-  'profile photo upload after deleting one (upload, delete, upload)',
+  'verification doc upload after deleting one (upload, delete, upload)',
   '42501'
 );
-
--- 6c. Daily profile photo cap. For speed the hourly rule is raised and the
--- daily rule lowered to 2 here (rolled back at the end); the real rules are
--- 20 per hour and 40 per day, checked in the static contract above.
-RESET ROLE;
-UPDATE public.rate_limit_rules SET max_count = 100
-WHERE action = 'storage_upload:profile-photos' AND window_seconds = 3600;
-UPDATE public.rate_limit_rules SET max_count = 2
-WHERE action = 'storage_upload:profile-photos' AND window_seconds = 86400;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', (SELECT id::TEXT FROM _rl_users WHERE label = 'b'), TRUE);
-INSERT INTO storage.objects (bucket_id, name, owner_id)
-SELECT 'profile-photos', (SELECT id::TEXT FROM _rl_users WHERE label = 'b') || '/rl44-day-' || g || '.jpg',
-  (SELECT id::TEXT FROM _rl_users WHERE label = 'b')
-FROM generate_series(1, 2) g;
-SELECT 'b uploaded 2 profile photos (daily cap lowered to 2)' AS step;
-DO $$
-DECLARE
-  v_state TEXT;
-  v_detail TEXT;
-  v_b TEXT := (SELECT id::TEXT FROM pg_temp._rl_users WHERE label = 'b');
-BEGIN
-  BEGIN
-    INSERT INTO storage.objects (bucket_id, name, owner_id)
-    VALUES ('profile-photos', v_b || '/rl44-day-3.jpg', v_b);
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_detail = PG_EXCEPTION_DETAIL;
-  END;
-
-  IF v_state IS DISTINCT FROM '42501' OR v_detail NOT LIKE '%86400%' THEN
-    RAISE EXCEPTION 'third upload of the day should hit the daily rule (86400s), got % (%)',
-      COALESCE(v_state, 'success'), v_detail;
-  END IF;
-  RAISE NOTICE 'PASS daily profile photo cap blocked upload #3: detail=%', v_detail;
-END;
-$$;
 
 -- -------------------------------------------------------------------
 -- 7. Reports: 1 new report allowed (lowered), a report on another member blocked

@@ -7,6 +7,7 @@
  */
 
 import { supabase } from "@/src/config/supabase";
+import { withSignedProfilePhotosList } from "@/src/features/profile/api/profilePhotoUrls";
 import type { ConversationWithUser } from "../types/messaging.types";
 
 const CONVERSATIONS_FETCH_ERROR =
@@ -164,8 +165,17 @@ export async function getConversationsForUser(
       };
     });
 
+    const dedupedConversations = dedupeConversationsByPair(conversationsWithUsers);
+    // One signing request for every participant's photos (private bucket).
+    const signedUsers = await withSignedProfilePhotosList(
+      dedupedConversations.map((conversation) => conversation.other_user),
+    );
+
     return {
-      data: dedupeConversationsByPair(conversationsWithUsers),
+      data: dedupedConversations.map((conversation, index) => ({
+        ...conversation,
+        other_user: signedUsers[index] ?? conversation.other_user,
+      })),
       error: null,
     };
   } catch {
