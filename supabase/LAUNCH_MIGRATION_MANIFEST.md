@@ -39,9 +39,11 @@ Apply these migrations in filename-runner order for the launch security, privacy
 32. `20260611144000_final_release_security_hardening.sql`
 33. `20261120090000_harden_legacy_security_definer_helpers.sql`
 34. `20261121100000_add_server_side_rate_limits.sql`
-35. `20261222090000_align_conversation_helper_bodies.sql`
-36. `20261222091000_standardize_user_reports_status_pending.sql`
-37. `20261222092000_align_report_and_chat_image_policies.sql`
+35. `20261121140000_add_signup_geo_signals.sql`
+36. `20261204090000_schedule_signup_signal_cleanup.sql`
+37. `20261222090000_align_conversation_helper_bodies.sql`
+38. `20261222091000_standardize_user_reports_status_pending.sql`
+39. `20261222092000_align_report_and_chat_image_policies.sql`
 
 ## Migration purposes
 
@@ -49,6 +51,8 @@ Apply these migrations in filename-runner order for the launch security, privacy
 - `20261120090000_harden_legacy_security_definer_helpers.sql` sets an empty `search_path` on legacy `SECURITY DEFINER` helpers (including `reset_unread_count` and `update_conversation_on_message`) and revokes `update_conversation_on_message()` execute from `PUBLIC`, `anon` and `authenticated`, so a rebuilt database passes `04_safety_smoke_test.sql`. It only changes function configuration and grants, and skips any signature that does not exist.
 - `20260610090000_restore_legacy_security_primitives.sql` promotes the report, block, unmatch, and helper-function hardening from `04_production_security_hardening.sql` into a timestamped migration so fresh environments rebuild safely even when historical version `04` was previously recorded.
 - `20261121100000_add_server_side_rate_limits.sql` adds `public.rate_limit_rules` and `public.rate_limit_events` with per-user database triggers and Storage upload policies enforcing server-side rate limits across messaging, conversations, likes, passes, reports, verification submissions, and Storage uploads.
+- `20261121140000_add_signup_geo_signals.sql` adds `public.signup_signals` (with RLS enabled/forced and no raw IP stored), the `service_role`-only writer `public.record_signup_signal(...)`, the `authenticated`-only reader `public.get_my_signup_signal()` (soft flag only), and `public.purge_orphan_signup_signals(INTERVAL)` for the `before-user-created` Auth hook.
+- `20261204090000_schedule_signup_signal_cleanup.sql` adds `service_role`-only `public.purge_old_signup_signals(INTERVAL)` (90-day default, 30-day minimum) and safely schedules weekly `pg_cron` retention jobs (`signup-signals-purge-old` and `signup-signals-purge-orphans`) when `pg_cron` is available and enabled.
 - `20261222090000_align_conversation_helper_bodies.sql` aligns `public.reset_unread_count(uuid, uuid)` and `public.update_conversation_on_message()` in rebuilt databases with the hardened production bodies from `04_production_security_hardening.sql` while preserving least-privilege grants (`reset_unread_count` remains `service_role`-only; `update_conversation_on_message` remains trigger-only). This is a no-op on production apart from recording the migration version.
 - `20261222091000_standardize_user_reports_status_pending.sql` standardizes `public.user_reports.status` on `'pending'` by dropping the old status check constraint, backfilling `'open'` (and any `NULL`) rows to `'pending'`, setting the column default to `'pending'`, and re-adding `user_reports_status_check` allowing `('pending', 'reviewing', 'resolved', 'dismissed')`. This activates duplicate-report dedupe in `submit_user_report()` and `idx_user_reports_open_report_dedupe` in production.
 - `20261222092000_align_report_and_chat_image_policies.sql` drops the inert `public.user_reports` INSERT policy `"Users can create own reports"` (since `authenticated` has no direct INSERT grant) and codifies the production owner-based `storage.objects` DELETE policy `"Users can delete own chat images"` on the `chat-images` bucket.
