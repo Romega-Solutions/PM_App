@@ -1,4 +1,4 @@
-# Task #71: does the repo match production?
+# Schema comparison: does the repo match production?
 
 Date: 2026-12-03. Scope: PM_App Supabase project `prxykmkexfovbiatylue` (production)
 compared with a local database rebuilt from PR #28 (`kirk/migration-rebuild-fixes`

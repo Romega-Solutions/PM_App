@@ -444,7 +444,7 @@ const requiredFiles = [
   {
     path: "supabase/LAUNCH_MIGRATION_MANIFEST.md",
     markers: [
-      "04_production_core_hardening.sql",
+      "04_production_security_hardening.sql",
       "20260610090000_restore_legacy_security_primitives.sql",
       "20260611120000_secure_send_message_rpc.sql",
       "20260611141000_restrict_conversation_creation_rpc.sql",
@@ -600,8 +600,17 @@ const requiredFiles = [
       "VERIFICATION_SIGN_IN_ERROR",
       "VERIFICATION_UPLOAD_ERROR",
       "VERIFICATION_SUBMIT_ERROR",
-      "MAX_VERIFICATION_IMAGE_BYTES",
+      "sanitizePhotoForUpload",
       "First name needs manual review",
+    ],
+  },
+  {
+    path: "src/services/privateImageUpload.ts",
+    markers: [
+      "MAX_PHOTO_UPLOAD_BYTES = 10 * 1024 * 1024",
+      "expo-image-manipulator",
+      "SaveFormat.JPEG",
+      "JPEG, PNG, WebP, or HEIC",
     ],
   },
   {

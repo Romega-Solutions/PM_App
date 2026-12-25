@@ -663,9 +663,12 @@ BEGIN
     SELECT 1
     FROM storage.buckets
     WHERE id = 'profile-photos'
-      AND public = TRUE
+      AND public = FALSE
+      AND file_size_limit = 10485760
+      AND allowed_mime_types @> ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+      AND cardinality(allowed_mime_types) = 4
   ) THEN
-    RAISE EXCEPTION 'profile-photos bucket must exist as a public bucket for current profile photo URLs';
+    RAISE EXCEPTION 'profile-photos bucket must be private with a 10 MB limit and JPEG/PNG/WebP/HEIC only';
   END IF;
 
   IF NOT EXISTS (
@@ -677,20 +680,52 @@ BEGIN
     RAISE EXCEPTION 'verification-docs bucket must exist as a private bucket';
   END IF;
 
-  IF (
-    SELECT COUNT(DISTINCT policyname)
+  -- Members cannot write profile photos directly; the
+  -- profile-photo-ingest Edge Function (service role) is the only writer.
+  IF EXISTS (
+    SELECT 1
     FROM pg_policies
     WHERE schemaname = 'storage'
       AND tablename = 'objects'
-      AND policyname IN (
-        'Users can upload own profile photos',
-        'Users can replace own profile photos',
-        'Users can delete own profile photos'
-      )
+      AND cmd IN ('INSERT', 'UPDATE', 'ALL')
+      AND permissive = 'PERMISSIVE'
       AND COALESCE(with_check, qual, '') LIKE '%profile-photos%'
-      AND COALESCE(with_check, qual, '') LIKE '%auth.uid%'
-  ) < 3 THEN
-    RAISE EXCEPTION 'profile photo storage policies must restrict writes to the authenticated user folder';
+  ) THEN
+    RAISE EXCEPTION 'profile photo storage must not allow direct member uploads or overwrites';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'Users can delete own profile photos'
+      AND cmd = 'DELETE'
+      AND COALESCE(qual, '') LIKE '%profile-photos%'
+      AND COALESCE(qual, '') LIKE '%auth.uid%'
+  ) THEN
+    RAISE EXCEPTION 'profile photo deletes must stay limited to the authenticated user folder';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'Members can view visible profile photos'
+      AND cmd = 'SELECT'
+      AND COALESCE(qual, '') LIKE '%can_view_profile_photo%'
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND cmd IN ('SELECT', 'ALL')
+      AND permissive = 'PERMISSIVE'
+      AND COALESCE(qual, '') LIKE '%profile-photos%'
+      AND policyname <> 'Members can view visible profile photos'
+  ) THEN
+    RAISE EXCEPTION 'profile photo reads must go through can_view_profile_photo';
   END IF;
 
   IF (
@@ -1239,6 +1274,19 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Authenticated reporter could not read own report';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.user_reports r
+    JOIN _pinaymate_smoke_users actor
+      ON actor.label = 'actor'
+     AND actor.id = r.reporter_id
+    WHERE r.source = 'chat'
+      AND r.reason = 'Smoke test report'
+      AND r.status = 'pending'
+  ) THEN
+    RAISE EXCEPTION 'submit_user_report did not default user_reports.status to pending';
+  END IF;
 END;
 $$;
 
@@ -1344,6 +1392,62 @@ END;
 $$;
 
 RESET ROLE;
+
+DO $$
+DECLARE
+  v_status_default TEXT;
+  v_status_check TEXT;
+BEGIN
+  SELECT pg_get_expr(ad.adbin, ad.adrelid)
+  INTO v_status_default
+  FROM pg_attribute a
+  LEFT JOIN pg_attrdef ad
+    ON ad.adrelid = a.attrelid
+   AND ad.adnum = a.attnum
+  WHERE a.attrelid = 'public.user_reports'::regclass
+    AND a.attname = 'status'
+    AND NOT a.attisdropped;
+
+  IF COALESCE(v_status_default, '') NOT LIKE '%pending%' THEN
+    RAISE EXCEPTION 'public.user_reports.status default must be pending, found: %', COALESCE(v_status_default, '<null>');
+  END IF;
+
+  SELECT pg_get_constraintdef(c.oid)
+  INTO v_status_check
+  FROM pg_constraint c
+  WHERE c.conrelid = 'public.user_reports'::regclass
+    AND c.conname = 'user_reports_status_check'
+    AND c.contype = 'c';
+
+  IF v_status_check IS NULL
+    OR v_status_check NOT LIKE '%pending%'
+    OR v_status_check LIKE '%open%'
+  THEN
+    RAISE EXCEPTION 'user_reports_status_check must allow pending and exclude open, found: %', COALESCE(v_status_check, '<missing>');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'user_reports'
+      AND policyname = 'Users can create own reports'
+  ) THEN
+    RAISE EXCEPTION 'Inert INSERT policy "Users can create own reports" must be dropped from public.user_reports';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND cmd = 'DELETE'
+      AND policyname = 'Users can delete own chat images'
+  ) THEN
+    RAISE EXCEPTION 'Missing owner-based DELETE policy "Users can delete own chat images" on storage.objects';
+  END IF;
+END;
+$$;
 
 DO $$
 DECLARE
