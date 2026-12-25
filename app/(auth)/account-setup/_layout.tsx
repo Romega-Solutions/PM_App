@@ -1,18 +1,18 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { theme } from "@/src/theme";
+import { color } from "@/src/ui";
 
 export default function AccountSetupLayout() {
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,
           gestureEnabled: true,
           fullScreenGestureEnabled: true,
           animation: "slide_from_right",
-          contentStyle: { backgroundColor: theme.colors.dalisay[950] },
+          contentStyle: { backgroundColor: color.bg },
         }}
       >
         <Stack.Screen

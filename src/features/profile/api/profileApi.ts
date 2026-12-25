@@ -20,6 +20,7 @@ export interface ProfileData {
   occupation?: string;
   education?: string;
   location_name?: string;
+  nationality?: string | null;
   photos?: string[];
   is_verified?: boolean;
   created_at?: string;
@@ -33,6 +34,7 @@ export interface UpdateProfileData {
   occupation?: string;
   education?: string;
   location_name?: string;
+  nationality?: string;
 }
 
 const PROFILE_UPDATE_FIELDS = [
@@ -42,6 +44,7 @@ const PROFILE_UPDATE_FIELDS = [
   "occupation",
   "education",
   "location_name",
+  "nationality",
 ] as const satisfies readonly (keyof UpdateProfileData)[];
 
 type ProfileAction = "update" | "upload" | "uploadRejected" | "photos" | "delete";

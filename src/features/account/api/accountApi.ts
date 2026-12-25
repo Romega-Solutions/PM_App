@@ -34,6 +34,7 @@ export const accountApi = {
   // Basic Info
   saveBasicInfo: basicInfo.saveBasicInfo,
   getBasicInfo: basicInfo.getBasicInfo,
+  saveNationality: basicInfo.saveNationality,
   clearBasicInfo: basicInfo.clearBasicInfo,
 
   // Photos

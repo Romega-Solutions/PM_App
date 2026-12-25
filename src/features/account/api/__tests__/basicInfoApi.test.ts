@@ -1,5 +1,5 @@
 import { supabase } from "@/src/config/supabase";
-import { saveBasicInfo } from "../basicInfoApi";
+import { normalizeNationality, saveBasicInfo, saveNationality } from "../basicInfoApi";
 
 jest.mock("@/src/config/supabase", () => ({
   supabase: {
@@ -112,6 +112,31 @@ describe("basicInfoApi", () => {
     ).rejects.toThrow("Check your basic profile information and try again.");
 
     expect(supabase.rpc).not.toHaveBeenCalled();
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("saves a tidy nationality on the member's own profile", async () => {
+    (supabase.auth.getUser as jest.Mock).mockResolvedValue({
+      data: { user: { id: "user-123" } },
+      error: null,
+    });
+    const eq = jest.fn().mockResolvedValue({ error: null });
+    const update = jest.fn().mockReturnValue({ eq });
+    (supabase.from as jest.Mock).mockReturnValue({ update });
+
+    await expect(saveNationality("  New   Zealander ")).resolves.toEqual({
+      ok: true,
+      nationality: "New Zealander",
+    });
+    expect(supabase.from).toHaveBeenCalledWith("profiles");
+    expect(update).toHaveBeenCalledWith({ nationality: "New Zealander" });
+    expect(eq).toHaveBeenCalledWith("id", "user-123");
+  });
+
+  it("rejects a nationality outside the database's 2 to 60 characters", async () => {
+    expect(() => normalizeNationality(" A ")).toThrow("Enter your nationality");
+    expect(() => normalizeNationality("x".repeat(61))).toThrow("Enter your nationality");
+    await expect(saveNationality("")).rejects.toThrow("Enter your nationality");
     expect(supabase.from).not.toHaveBeenCalled();
   });
 });

@@ -25,7 +25,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BRAND_BG = "#0F0814";
+const BRAND_BG = "#340839";
 const ACCENT_PURPLE = "#8D69F6";
 const ACCENT_PINK = "#EF3E78";
 const WHITE = "#FFFFFF";
@@ -135,7 +135,7 @@ export default function VideoCallScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
       <LinearGradient
-        colors={["#24103A", BRAND_BG, "#130916"]}
+        colors={["#24103A", BRAND_BG, "#2A062E"]}
         style={StyleSheet.absoluteFill}
       />
 

@@ -61,12 +61,12 @@ describe("calculateMatchScore", () => {
     expect(score).toBe(25);
   });
 
-  it("awards partial points for compatible serious intentions", () => {
+  it("treats an older stored marriage goal as long-term", () => {
     const score = calculateMatchScore(
       { relationship_goal: "long-term" },
       { relationship_goal: "marriage" }
     );
-    expect(score).toBe(20);
+    expect(score).toBe(25);
   });
 
   it("awards points for shared interests", () => {

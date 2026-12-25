@@ -1,16 +1,11 @@
 import React from "react";
-import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  type ImageSourcePropType,
-} from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import type {
   ConversationPhotoSource,
   Message as MessageType,
 } from "@/src/features/messaging/types/messaging.types";
-import { Check, CheckCheck, AlertCircle, ShieldAlert, Reply } from "lucide-react-native";
+import { AlertCircle, Check, CheckCheck, Reply } from "lucide-react-native";
+import { color, font, radius, space } from "@/src/ui";
 import { GestureDetector, Gesture } from "react-native-gesture-handler";
 import Animated, { 
   useSharedValue, 
@@ -23,11 +18,8 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
-// Brand Colors from ChatScreen
-const ACCENT_PURPLE = "#8D69F6";
-const TEXT_MUTED = "rgba(255, 255, 255, 0.45)";
-const DANGER_RED = "#EF3E78";
-const WHITE = "#FFFFFF";
+// Light redesign (Dec 2026): your messages in rosas, theirs on white.
+// The header already shows who you're talking to, so bubbles carry no avatar.
 
 const SWIPE_THRESHOLD = 50;
 
@@ -52,24 +44,22 @@ const formatTime = (dateString: string) => {
 const renderMessageStatus = (status: MessageType["status"]) => {
   switch (status) {
     case "sending":
-      return <Check size={14} color={TEXT_MUTED} strokeWidth={2.5} />;
+      return <Check size={14} color={color.onAccent} strokeWidth={2.5} />;
     case "sent":
-      return <CheckCheck size={14} color={TEXT_MUTED} strokeWidth={2.5} />;
+      return <CheckCheck size={14} color={color.onAccent} strokeWidth={2.5} />;
     case "delivered":
-      return <CheckCheck size={14} color={TEXT_MUTED} strokeWidth={2.5} />;
+      return <CheckCheck size={14} color={color.onAccent} strokeWidth={2.5} />;
     case "read":
-      return <CheckCheck size={14} color={ACCENT_PURPLE} strokeWidth={2.5} />;
+      return <CheckCheck size={14} color={color.highlight} strokeWidth={2.5} />;
     case "failed":
-      return <AlertCircle size={14} color={DANGER_RED} strokeWidth={2.5} />;
+      return <AlertCircle size={14} color={color.onAccent} strokeWidth={2.5} />;
     default:
       return null;
   }
 };
 
-export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message, currentUserId, userName, userImage, onSwipeToReply }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message, currentUserId, userName, onSwipeToReply }) => {
   const isMyMessage = message.sender_id === currentUserId;
-  const showAvatar = !isMyMessage;
-  const userImageSource = normalizeImageSource(userImage);
   const messageAuthor = isMyMessage ? "You" : userName;
   const messageContent = message.type === "image" ? "Photo message" : message.text;
   const messageStatus = isMyMessage && message.status ? `, ${message.status}` : "";
@@ -147,10 +137,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
 
   return (
     <View style={styles.container}>
-      {/* Hidden Reply Icon behind the message row */}
+      {/* Reply icon revealed by swiping the message right */}
       <Animated.View style={[styles.replyIconContainer, animatedReplyIconStyle]}>
         <View style={styles.replyIconWrap}>
-          <Reply size={20} color={WHITE} strokeWidth={2.5} />
+          <Reply size={18} color={color.accentText} strokeWidth={2.5} />
         </View>
       </Animated.View>
 
@@ -161,24 +151,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
           style={[
             styles.messageRow,
             isMyMessage ? styles.myMessageRow : styles.theirMessageRow,
-            animatedRowStyle
+            animatedRowStyle,
           ]}
         >
-          {showAvatar &&
-            (userImageSource ? (
-              <Image
-                source={userImageSource}
-                style={styles.messageAvatar}
-                accessibilityLabel={`${userName} profile photo`}
-              />
-            ) : (
-              <View style={styles.messageAvatarPlaceholder}>
-                <Text style={styles.messageAvatarPlaceholderText}>
-                  {userName.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            ))}
-
           <View
             style={[
               styles.messageBubble,
@@ -187,46 +162,24 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
             ]}
           >
             {message.type === "image" && message.image_url ? (
-              <View style={styles.imageMessageContainer}>
-                <Image
-                  source={{ uri: message.image_url }}
-                  style={styles.messageImage}
-                  resizeMode="cover"
-                  accessibilityLabel={`${messageAuthor} sent a photo`}
-                />
-                <View
-                  style={styles.imageSafetyStrip}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <ShieldAlert size={13} color={WHITE} strokeWidth={2.2} />
-                  <Text style={styles.imageSafetyText}>Private chat photo</Text>
-                </View>
-              </View>
+              <Image
+                source={{ uri: message.image_url }}
+                style={styles.messageImage}
+                resizeMode="cover"
+                accessibilityLabel={`Private chat photo from ${messageAuthor}`}
+              />
             ) : (
-              <Text
-                style={[
-                  styles.messageText,
-                  isMyMessage ? styles.myMessageText : styles.theirMessageText,
-                ]}
-              >
+              <Text style={[styles.messageText, isMyMessage ? styles.myMessageText : styles.theirMessageText]}>
                 {message.text}
               </Text>
             )}
 
-            <View style={styles.messageFooter}>
-              <Text style={styles.messageTime}>
-                {formatTime(message.created_at)}
+            <View style={[styles.messageFooter, message.type === "image" && styles.imageFooter]}>
+              <Text style={[styles.messageTime, isMyMessage ? styles.myMessageTime : styles.theirMessageTime]}>
+                {message.status === "failed" ? "Not sent" : formatTime(message.created_at)}
               </Text>
-              {isMyMessage && (
-                <View style={styles.messageStatusContainer}>
-                  {renderMessageStatus(message.status)}
-                </View>
-              )}
+              {isMyMessage && <View style={styles.messageStatusContainer}>{renderMessageStatus(message.status)}</View>}
             </View>
-            {message.status === "failed" && (
-              <Text style={styles.messageFailedText}>Not sent</Text>
-            )}
           </View>
         </Animated.View>
       </GestureDetector>
@@ -234,157 +187,52 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
   );
 });
 
-function normalizeImageSource(
-  source?: ConversationPhotoSource | null,
-): ImageSourcePropType | null {
-  if (!source) return null;
-  if (typeof source === "string") {
-    const uri = source.trim();
-    return uri ? { uri } : null;
-  }
-  return source;
-}
-
 MessageBubble.displayName = "MessageBubble";
 
 const styles = StyleSheet.create({
-  container: {
-    position: 'relative',
-    width: '100%',
-    marginBottom: 20,
-  },
+  container: { position: "relative", width: "100%", marginBottom: space.sm },
   replyIconContainer: {
-    position: 'absolute',
-    left: 16,
+    position: "absolute",
+    left: 0,
     top: 0,
     bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
+    justifyContent: "center",
     zIndex: 0,
   },
   replyIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(141, 105, 246, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(141, 105, 246, 0.4)',
-  },
-  messageRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    width: "100%",
-    zIndex: 1,
-  },
-  myMessageRow: {
-    justifyContent: "flex-end",
-  },
-  theirMessageRow: {
-    justifyContent: "flex-start",
-  },
-  messageAvatar: {
     width: 32,
     height: 32,
-    borderRadius: 16,
-    marginRight: 10,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-  },
-  messageAvatarPlaceholder: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    marginRight: 10,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceHigh,
     justifyContent: "center",
     alignItems: "center",
   },
-  messageAvatarPlaceholderText: {
-    fontSize: 14,
-    fontFamily: "DMSans-Bold",
-    color: WHITE,
-  },
+  messageRow: { flexDirection: "row", width: "100%", zIndex: 1 },
+  myMessageRow: { justifyContent: "flex-end" },
+  theirMessageRow: { justifyContent: "flex-start" },
   messageBubble: {
-    maxWidth: "75%",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 22,
-    position: "relative",
+    maxWidth: "78%",
+    paddingHorizontal: space.md + 2,
+    paddingTop: space.sm + 2,
+    paddingBottom: space.sm,
+    borderRadius: radius.lg,
   },
-  myMessageBubble: {
-    backgroundColor: "rgba(141, 105, 246, 0.9)",
-    borderBottomRightRadius: 6,
-  },
+  myMessageBubble: { backgroundColor: color.accent, borderBottomRightRadius: 6 },
   theirMessageBubble: {
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    backgroundColor: color.surface,
     borderBottomLeftRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
   },
-  imageBubble: {
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-  },
-  messageText: {
-    fontSize: 16,
-    fontFamily: "DMSans-Regular",
-    lineHeight: 22,
-  },
-  myMessageText: {
-    color: WHITE,
-  },
-  theirMessageText: {
-    color: "rgba(255, 255, 255, 0.95)",
-  },
-  messageFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    marginTop: 6,
-  },
-  messageTime: {
-    fontSize: 11,
-    fontFamily: "DMSans-Medium",
-    color: "rgba(255, 255, 255, 0.6)",
-  },
-  messageStatusContainer: {
-    marginLeft: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  messageFailedText: {
-    fontSize: 11,
-    fontFamily: "DMSans-Bold",
-    color: DANGER_RED,
-    marginTop: 4,
-    textAlign: "right",
-  },
-  imageMessageContainer: {
-    borderRadius: 18,
-    overflow: "hidden",
-    position: "relative",
-  },
-  messageImage: {
-    width: 220,
-    height: 280,
-    backgroundColor: "rgba(0,0,0,0.2)",
-  },
-  imageSafetyStrip: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  imageSafetyText: {
-    fontSize: 12,
-    fontFamily: "DMSans-Medium",
-    color: WHITE,
-    letterSpacing: 0.3,
-  },
+  imageBubble: { padding: space.xs },
+  messageText: { fontSize: 16, fontFamily: font.body, lineHeight: 22 },
+  myMessageText: { color: color.onAccent },
+  theirMessageText: { color: color.text },
+  messageFooter: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", marginTop: 2, gap: space.xs },
+  imageFooter: { paddingHorizontal: space.sm, paddingBottom: 2 },
+  messageTime: { fontSize: 11, lineHeight: 14, fontFamily: font.bodyMedium },
+  myMessageTime: { color: color.onAccent },
+  theirMessageTime: { color: color.textMuted },
+  messageStatusContainer: { alignItems: "center", justifyContent: "center" },
+  messageImage: { width: 220, height: 280, borderRadius: radius.md, backgroundColor: color.surfaceHigh },
 });

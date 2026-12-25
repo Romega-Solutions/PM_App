@@ -1,13 +1,14 @@
-import VerificationSuccessActions from "@/src/components/auth/VerificationSuccessActions";
-import VerificationSuccessHeader from "@/src/components/auth/VerificationSuccessHeader";
 import { supabase } from "@/src/config/supabase";
 import { ensureUserProfile, EnsuredProfile } from "@/src/features/profile/api/ensureUserProfile";
 import { useSignupStore } from "@/src/stores/signupStore";
-import { useFonts } from "expo-font";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Platform, StatusBar, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { CircleCheck } from "lucide-react-native";
+import { AppText, Button, Screen, color, radius, space } from "@/src/ui";
+
+// Email confirmed (redesign, Dec 2026): a short pause, then on to the next
+// unfinished sign-up step. Profile creation and routing are unchanged.
 
 type SetupRoute = {
   pathname: string;
@@ -70,11 +71,6 @@ export default function VerificationSuccessScreen() {
   const [isChecking, setIsChecking] = useState(true);
   const [nextRoute, setNextRoute] = useState<SetupRoute | null>(null);
 
-  const [fontsLoaded] = useFonts({
-    HelloParis: require("@/assets/fonts/hello-paris-sans/HelloParisSans-Bold.ttf"),
-    Lora: require("@/assets/fonts/lora/Lora-SemiBold.ttf"),
-    DMSans: require("@/assets/fonts/dm-sans/DMSans-Regular.ttf"),
-  });
 
   // 📦 Load from Zustand and ensure profile exists
   useEffect(() => {
@@ -176,70 +172,41 @@ export default function VerificationSuccessScreen() {
 
   // Remove the old auto-advance useEffect since redirectToIncompleteStep handles it now
 
-  if (!fontsLoaded) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "#340839",
-        }}
-      >
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
-    );
-  }
-
   return (
-    <View style={{ flex: 1 }}>
-      <StatusBar
-        barStyle="light-content"
-        translucent
-        backgroundColor="transparent"
-      />
-      <LinearGradient
-        colors={["#340839", "#8D69F6", "#EF3E78", "#340839"]}
-        locations={[0, 0.4, 0.7, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingHorizontal: 32,
-          paddingTop: Platform.select({ ios: 72, android: 56 }),
-        }}
-      >
-        <VerificationSuccessHeader />
-
-        {isChecking && (
-          <View
-            style={{
-              marginVertical: 20,
-              alignItems: "center",
-              backgroundColor: "rgba(255, 255, 255, 0.1)",
-              paddingHorizontal: 24,
-              paddingVertical: 16,
-              borderRadius: 12,
-            }}
-          >
-            <ActivityIndicator size="small" color="#fff" />
-          </View>
-        )}
-
-        <VerificationSuccessActions
-          countdown={0}
-          onContinue={goNext}
-          onCancel={() => {
-            router.replace("/(auth)/signin");
-          }}
-        />
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
+        <>
+          <Button label="Continue" onPress={goNext} loading={isChecking} fullWidth />
+          <Button label="Back to sign in" variant="ghost" onPress={() => router.replace("/(auth)/signin")} />
+        </>
+      }
+    >
+      <View style={styles.body}>
+        <View style={styles.icon}>
+          <CircleCheck size={32} color={color.accentText} />
+        </View>
+        <AppText variant="title" align="center" accessibilityRole="header">
+          Email confirmed
+        </AppText>
+        <AppText tone="secondary" align="center">
+          Next, a few details about you.
+        </AppText>
+        {isChecking ? <ActivityIndicator color={color.accent} accessibilityLabel="Getting your profile ready" /> : null}
       </View>
-    </View>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  body: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md },
+  icon: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceHigh,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: space.sm,
+  },
+});

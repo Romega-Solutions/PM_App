@@ -8,8 +8,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-
-const TEXT_MUTED = "rgba(255,255,255,0.5)";
+import { color, radius, space } from "@/src/ui";
 
 function BouncingDot({ delay }: { delay: number }) {
   const translateY = useSharedValue(0);
@@ -36,7 +35,7 @@ function BouncingDot({ delay }: { delay: number }) {
 }
 
 export const TypingIndicator: React.FC = () => (
-  <View style={styles.container}>
+  <View style={styles.container} accessibilityLabel="Typing" accessible>
     <BouncingDot delay={0} />
     <BouncingDot delay={150} />
     <BouncingDot delay={300} />
@@ -47,13 +46,20 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "flex-start",
     gap: 4,
-    paddingVertical: 4,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderBottomLeftRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
   },
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: TEXT_MUTED,
+    backgroundColor: color.lineStrong,
   },
 });
