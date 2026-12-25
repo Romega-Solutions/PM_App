@@ -19,6 +19,7 @@ import {
   View,
 } from "react-native";
 import { useSignIn } from "../hooks/useSignIn";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 
 import { useResponsive } from "@/src/hooks/useResponsive";
 export default function SignInScreen() {
@@ -227,6 +228,8 @@ export default function SignInScreen() {
           loading={loading}
           showChevron={true}
         />
+
+        <SocialAuthButtons mode="signin" />
 
         {isBetaDemoModeEnabled() ? (
           <View style={styles.demoAction}>

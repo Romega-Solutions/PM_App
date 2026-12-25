@@ -1,7 +1,8 @@
 import AuthLayout from "@/src/components/auth/AuthLayout";
 import PrimaryButton from "@/src/components/ui/PrimaryButton";
+import { saveSocialUserType } from "@/src/features/auth/api/socialAuth";
 import { theme } from "@/src/theme";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   BadgeCheck,
   Check,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
+  Alert,
   Dimensions,
   Image,
   Pressable,
@@ -28,10 +30,35 @@ type UserType = "filipina" | "foreigner";
 
 export default function UserTypeSelectionScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ social?: string; firstName?: string }>();
   const [selectedType, setSelectedType] = useState<UserType | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!selectedType) return;
+
+    if (params.social === "1") {
+      try {
+        setSaving(true);
+        const socialProfile = await saveSocialUserType(
+          selectedType,
+          params.firstName,
+        );
+        router.replace({
+          pathname: "/(auth)/account-setup/basic-info",
+          params: socialProfile,
+        });
+      } catch {
+        Alert.alert(
+          "Could not save profile type",
+          "Please check your connection and try again.",
+        );
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     router.push({
       pathname: "/(auth)/signup",
       params: { userType: selectedType },
@@ -207,14 +234,21 @@ export default function UserTypeSelectionScreen() {
           <PrimaryButton
             title="Continue"
             onPress={handleContinue}
-            disabled={!selectedType}
+            disabled={!selectedType || saving}
+            loading={saving}
             showChevron
             accessibilityLabel={
               selectedType
-                ? "Continue to account signup"
+                ? params.social === "1"
+                  ? "Continue to profile details"
+                  : "Continue to account signup"
                 : "Choose a profile type before continuing"
             }
-            accessibilityHint="Continues to signup after a profile type is selected"
+            accessibilityHint={
+              params.social === "1"
+                ? "Saves the selected profile type and continues to the age check"
+                : "Continues to signup after a profile type is selected"
+            }
           />
         </View>
       </View>

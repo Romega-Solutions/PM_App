@@ -9,6 +9,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.romegasolutions.Pinaymate",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -82,6 +83,7 @@
         }
       ],
       "expo-web-browser",
+      "expo-apple-authentication",
       [
         "expo-secure-store",
         {

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Session } from "@supabase/supabase-js";
 import { ensureUserProfile } from "../features/profile/api/ensureUserProfile";
 import { supabase } from "./supabase";
+import { completeSocialAuthCallback } from "../features/auth/api/socialAuth";
 
 export const setupDeepLinking = () => {
   Linking.getInitialURL().then((url) => {
@@ -36,6 +37,11 @@ function getDeepLinkParam(url: string, key: string) {
 
 async function handleDeepLink(url: string) {
   try {
+    if (url.includes("social-auth-callback")) {
+      await completeSocialAuthCallback(url);
+      return;
+    }
+
     // ✅ CHECK FOR ERROR FIRST
     if (url.includes("error=")) {
       console.error("Auth deep link returned an error.");

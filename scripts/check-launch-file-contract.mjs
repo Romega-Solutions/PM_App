@@ -65,8 +65,9 @@ const requiredFiles = [
   {
     path: "src/features/auth/screens/SignUpScreen.tsx",
     markers: [
-      "Start with email signup",
-      "Email signup is the active path",
+      "Start with email or social signup",
+      "Complete the same trusted profile",
+      "SocialAuthButtons",
     ],
   },
   {
