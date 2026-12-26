@@ -36,18 +36,18 @@ export default function Welcome() {
               </AppText>
               <View style={styles.previewRow}>
                 <Button
-                  label="As a member abroad"
+                  label="Outside the Philippines"
                   variant="ghost"
                   onPress={() => openPreview("foreigner")}
                   fullWidth={false}
-                  accessibilityHint="Opens the app with sample profiles from the Philippines, without signing in"
+                  accessibilityHint="Opens the app with sample profiles in the Philippines, without signing in"
                 />
                 <Button
-                  label="As a Filipina"
+                  label="In the Philippines"
                   variant="ghost"
                   onPress={() => openPreview("filipina")}
                   fullWidth={false}
-                  accessibilityHint="Opens the app with sample profiles from abroad, without signing in"
+                  accessibilityHint="Opens the app with sample profiles outside the Philippines, without signing in"
                 />
               </View>
             </View>

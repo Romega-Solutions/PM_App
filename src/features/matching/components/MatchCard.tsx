@@ -61,7 +61,7 @@ export type Match = {
   location: string;
   verified: boolean;
   mutual: boolean;
-  gender: "female" | "male";
+  gender?: "female" | "male" | "other" | null;
   matchedAt?: string;
   demo?: boolean;
 };

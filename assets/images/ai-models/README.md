@@ -2,7 +2,7 @@
 
 These folders group visually similar generated model images by archetype and pose. The images are fictional demo assets used by seeded beta profiles; they do not represent real members.
 
-`model-02-beach` (Angela) was removed on December 7, 2026 because both of its photos were swimwear (ticket #80). The folder numbers skip 02 on purpose.
+`model-02-beach` (Angela) was removed on December 7, 2026 because both of its photos were swimwear. The folder numbers skip 02 on purpose.
 
 The app still references individual pose files from `src/features/matching/data/seedProfiles.ts`.
 

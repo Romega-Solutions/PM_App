@@ -5,7 +5,7 @@ export interface Profile {
   first_name: string;
   last_name?: string;
   age: number;
-  gender: "male" | "female" | "other";
+  gender: "male" | "female" | "other" | null;
   user_type: "filipina" | "foreigner";
   photos: string[];
   bio?: string;
@@ -21,7 +21,7 @@ export interface Profile {
   relationship_goal?: string;
   languages?: string[];
   interests?: string[];
-  looking_for_gender: "male" | "female" | "both";
+  looking_for_gender: "male" | "female" | "both" | null;
   age_preference_min: number;
   age_preference_max: number;
   distance_preference_km: number;

@@ -17,14 +17,12 @@ const RELATIONSHIP_GOALS = new Set([
   "friendship",
 ]);
 
-function getInterestedInFromUserType(userType: UserType): string {
-  return userType === "filipina" ? "Men" : "Women";
+function getInterestedInFromUserType(_userType: UserType): string {
+  return "Everyone";
 }
 
-function getLookingForGenderFromUserType(
-  userType: UserType,
-): "male" | "female" {
-  return userType === "filipina" ? "male" : "female";
+function getLookingForGenderFromUserType(_userType: UserType): "both" {
+  return "both";
 }
 
 function isSupportedUserType(userType: UserType): boolean {

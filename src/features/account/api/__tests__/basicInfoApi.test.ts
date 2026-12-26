@@ -25,7 +25,7 @@ describe("basicInfoApi", () => {
       data: [
         {
           updated_at: "2026-06-10T10:00:00.000Z",
-          gender: "female",
+          gender: null,
           user_type: "filipina",
         },
       ],
@@ -45,7 +45,7 @@ describe("basicInfoApi", () => {
         firstName: "Maria",
         lastName: "Santos",
         age: 28,
-        gender: "female",
+        gender: null,
         userType: "filipina",
         createdAt: "2026-06-10T10:00:00.000Z",
       },

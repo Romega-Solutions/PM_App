@@ -137,6 +137,7 @@ The launch-file contract gets the same change. This is Sir Duane's guard, so the
 1. Approve 3 tabs and the scrolling profile in Discover.
 2. Sir Duane: OK to rewrite the product design contract around behaviour.
 3. Sir Duane: confirm unverified members can browse Discover (they stay hidden from others).
-4. ~~The wording for "I'm a Foreign Man" in sign-up~~: answered. Sir Robbie chose "From abroad", with nationality shown on the profile (ticket #77).
+4. ~~The wording for "I'm a Foreign Man" in sign-up~~: answered. Use neutral labels "In the Philippines" and "Outside the Philippines" with no gender assumptions, and collect nationality for members outside the Philippines.
 5. ~~Voice and video calls~~: answered. `docs/release/PINAYMATE_LAUNCH_STATE_MATRIX.md` says calls are off for launch, so the redesign hides the call buttons.
-6. ~~Replace the swimwear seed photo~~: done. The sample profile "Angela" and her two beach photos were removed (ticket #80).
+6. ~~Replace the swimwear seed photo~~: done. The sample profile "Angela" and her two beach photos were removed.
+7. Dark mode and woven Banig patterns are deferred to post-beta (beta ships light mode only).

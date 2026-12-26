@@ -47,6 +47,7 @@ const expectedOrder = [
   "20261222090000_align_conversation_helper_bodies.sql",
   "20261222091000_standardize_user_reports_status_pending.sql",
   "20261222092000_align_report_and_chat_image_policies.sql",
+  "9991_add_member_nationality_and_neutral_signup.sql",
 ];
 
 const tailMigrationOrderHazards = [

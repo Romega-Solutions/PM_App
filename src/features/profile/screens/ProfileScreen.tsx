@@ -334,12 +334,12 @@ export const ProfileScreen: React.FC = () => {
           <Section title="Preview as" grouped={false}>
             <View style={styles.demoSwitch}>
               <Chip
-                label="Member abroad"
+                label="Outside the Philippines"
                 selected={demoUserType === "foreigner"}
                 onPress={() => handleSwitchDemoPreview("foreigner")}
               />
               <Chip
-                label="Filipina member"
+                label="In the Philippines"
                 selected={demoUserType === "filipina"}
                 onPress={() => handleSwitchDemoPreview("filipina")}
               />

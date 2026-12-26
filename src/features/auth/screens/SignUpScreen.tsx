@@ -16,11 +16,11 @@ import { useSignUp } from "../hooks/useSignUp";
 
 type UserType = "filipina" | "foreigner";
 
-// "Filipina" and "From abroad", decided by Sir Robbie on Dec 7, 2026 (ticket #77).
-// Members from abroad give their nationality on the next step.
+// Neutral location labels with no gender assumptions.
+// Members outside the Philippines give their nationality on the next step.
 const USER_TYPE_OPTIONS: { value: UserType; label: string }[] = [
-  { value: "filipina", label: "Filipina" },
-  { value: "foreigner", label: "From abroad" },
+  { value: "filipina", label: "In the Philippines" },
+  { value: "foreigner", label: "Outside the Philippines" },
 ];
 
 type FormState = { firstName: string; email: string; password: string };
@@ -203,7 +203,7 @@ function SignUpScreen() {
 
 const styles = StyleSheet.create({
   group: { gap: space.sm },
-  chips: { flexDirection: "row", gap: space.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   inlineAction: { alignSelf: "flex-start", paddingHorizontal: 0, minHeight: 44 },
   link: { textDecorationLine: "underline" },
 });

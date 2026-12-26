@@ -106,7 +106,7 @@ async function assertTabs(page) {
   }
 }
 
-// From Welcome: "As a member abroad" shows Filipina profiles; "As a Filipina" shows members abroad.
+// From Welcome: "Outside the Philippines" shows profiles in the Philippines; "In the Philippines" shows profiles outside the Philippines.
 async function startPreview(page, label, expectedCardPattern, blockedCardPattern) {
   await page.goto(`${BASE_URL}/welcome`, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => window.localStorage.clear());
@@ -153,7 +153,7 @@ test.describe("PinayMate beta preview smoke", () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const noise = collectPageNoise(page);
 
-      await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+      await startPreview(page, "Outside the Philippines", FILIPINA_CARD, FOREIGNER_CARD);
 
       await tab(page, "Chats").click();
       await expect(page.getByRole("heading", { name: "Chats" })).toBeVisible({ timeout: 15000 });
@@ -164,13 +164,13 @@ test.describe("PinayMate beta preview smoke", () => {
       await assertNoDocumentHorizontalOverflow(page, `${viewport.name} profile`);
 
       // Switch the preview side from Profile, then Discover shows the other side.
-      await page.getByRole("button", { name: "Filipina member" }).click();
+      await page.getByRole("button", { name: "In the Philippines" }).click();
       await tab(page, "Discover").click();
       await expect(page.getByText(FOREIGNER_CARD).first()).toBeVisible({ timeout: 30000 });
       await expect(page.getByText(FILIPINA_CARD)).toHaveCount(0);
       await assertTabs(page);
 
-      await startPreview(page, "As a Filipina", FOREIGNER_CARD, FILIPINA_CARD);
+      await startPreview(page, "In the Philippines", FOREIGNER_CARD, FILIPINA_CARD);
       await assertNoCriticalNoise(noise);
     });
   }
@@ -181,7 +181,7 @@ test.describe("PinayMate beta preview smoke", () => {
     const noise = collectPageNoise(page);
     const safetyRequests = watchSafetyRequests(page);
 
-    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await startPreview(page, "Outside the Philippines", FILIPINA_CARD, FOREIGNER_CARD);
     const moreButton = page.getByRole("button", { name: /^More options for / }).first();
     const reportedName = (await moreButton.getAttribute("aria-label")).replace("More options for ", "");
     await moreButton.click();
@@ -204,7 +204,7 @@ test.describe("PinayMate beta preview smoke", () => {
     const safetyRequests = watchSafetyRequests(page);
     const reply = "Smoke test reply: staying respectful and inside the app.";
 
-    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await startPreview(page, "Outside the Philippines", FILIPINA_CARD, FOREIGNER_CARD);
     await openFirstChat(page);
 
     await page.getByRole("textbox", { name: /^Message / }).fill(reply);
@@ -226,7 +226,7 @@ test.describe("PinayMate beta preview smoke", () => {
     await page.setViewportSize(MOBILE);
     const noise = collectPageNoise(page);
 
-    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await startPreview(page, "Outside the Philippines", FILIPINA_CARD, FOREIGNER_CARD);
     await page.getByRole("button", { name: "Discovery filters" }).click();
     await expect(page.getByText("Filters", { exact: true })).toBeVisible({ timeout: 15000 });
 
@@ -249,7 +249,7 @@ test.describe("PinayMate beta preview smoke", () => {
     await page.setViewportSize(MOBILE);
     const noise = collectPageNoise(page);
 
-    await startPreview(page, "As a member abroad", FILIPINA_CARD, FOREIGNER_CARD);
+    await startPreview(page, "Outside the Philippines", FILIPINA_CARD, FOREIGNER_CARD);
     await tab(page, "Profile").click();
 
     const pages = [
@@ -291,7 +291,7 @@ test.describe("PinayMate beta preview smoke", () => {
     await expect(page.getByText("Choose one to continue.")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Enter at least 2 letters.")).toBeVisible();
     await expect(page.getByText("Enter a valid email.")).toBeVisible();
-    await page.getByRole("button", { name: "From abroad", exact: true }).click();
+    await page.getByRole("button", { name: "Outside the Philippines", exact: true }).click();
     await page.getByRole("textbox", { name: "First name" }).fill("A");
     await page.getByRole("textbox", { name: "Email" }).fill("not-an-email");
     await page.getByRole("textbox", { name: "Password" }).fill("short");
