@@ -1,3 +1,6 @@
+[db]
+major_version = 17
+
 [functions.ocr]
 verify_jwt = true
 
