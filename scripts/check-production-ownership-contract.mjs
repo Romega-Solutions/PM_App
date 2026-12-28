@@ -8,8 +8,8 @@ const expected = {
   appName: "Pinaymate",
   slug: "Pinaymate",
   scheme: "pinaymate",
-  iosBundleIdentifier: "com.romegasolutions.Pinaymate",
-  androidPackage: "com.romegasolutions.Pinaymate",
+  iosBundleIdentifier: "com.pinaymate.app",
+  androidPackage: "com.pinaymate.app",
 };
 
 const personalOrUnverifiedOwners = new Set(["canthought"]);

@@ -13,6 +13,7 @@ import { useSignupStore } from "@/src/stores/signupStore";
 import { AppText, Button, Chip, Notice, SetupStep, TextField, space } from "@/src/ui";
 import { authValidation } from "../api/authApi";
 import { useSignUp } from "../hooks/useSignUp";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 
 type UserType = "filipina" | "foreigner";
 
@@ -195,6 +196,8 @@ function SignUpScreen() {
         </AppText>
         .
       </AppText>
+
+      <SocialAuthButtons mode="signup" onError={setSubmitError} />
 
       {submitError ? <Notice text={submitError} /> : null}
     </SetupStep>

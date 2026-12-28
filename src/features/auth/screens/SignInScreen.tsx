@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { useSignIn } from "../hooks/useSignIn";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 
 const SIGN_IN_FALLBACK_ERROR = "Sign in failed. Check your connection and try again.";
 
@@ -141,6 +142,8 @@ export default function SignInScreen() {
             </View>
           </View>
         </View>
+
+        <SocialAuthButtons mode="signin" onError={setFormError} />
 
         {isBetaDemoModeEnabled() ? (
           <Button

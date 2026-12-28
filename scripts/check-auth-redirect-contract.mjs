@@ -52,15 +52,15 @@ if (appConfig === null) {
     failures.push("app.json expo.scheme must be pinaymate");
   }
 
-  if (expo?.ios?.bundleIdentifier !== "com.romegasolutions.Pinaymate") {
+  if (expo?.ios?.bundleIdentifier !== "com.pinaymate.app") {
     failures.push(
-      "app.json ios.bundleIdentifier must be com.romegasolutions.Pinaymate",
+      "app.json ios.bundleIdentifier must be com.pinaymate.app",
     );
   }
 
-  if (expo?.android?.package !== "com.romegasolutions.Pinaymate") {
+  if (expo?.android?.package !== "com.pinaymate.app") {
     failures.push(
-      "app.json android.package must be com.romegasolutions.Pinaymate",
+      "app.json android.package must be com.pinaymate.app",
     );
   }
 
