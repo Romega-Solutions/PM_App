@@ -16,6 +16,12 @@ export type MessageCallback = (message: Message) => void;
 export type TypingCallback = (userId: string, isTyping: boolean) => void;
 export type ReadReceiptCallback = (messageIds: string[]) => void;
 export type PresenceCallback = (userId: string, online: boolean) => void;
+export type RealtimeConnectionStatus =
+  | "SUBSCRIBED"
+  | "CHANNEL_ERROR"
+  | "TIMED_OUT"
+  | "CLOSED";
+export type RealtimeStatusCallback = (status: RealtimeConnectionStatus) => void;
 
 class RealtimeAPI {
   private channels: Map<string, RealtimeChannel> = new Map();
@@ -27,6 +33,7 @@ class RealtimeAPI {
     conversationId: string,
     userId: string,
     onNewMessage: MessageCallback,
+    onStatus?: RealtimeStatusCallback,
   ): () => void {
     const channelName = `conversation:${conversationId}`;
 
@@ -77,7 +84,16 @@ class RealtimeAPI {
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (
+          status === "SUBSCRIBED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          onStatus?.(status);
+        }
+      });
 
     this.channels.set(channelName, channel);
 
@@ -251,10 +267,10 @@ class RealtimeAPI {
   private async unsubscribe(channelName: string): Promise<void> {
     const channel = this.channels.get(channelName);
     if (channel) {
+      this.channels.delete(channelName);
       await supabase.removeChannel(channel).catch(() => {
         console.warn("Realtime channel removal failed.");
       });
-      this.channels.delete(channelName);
     }
   }
 

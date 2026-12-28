@@ -134,23 +134,23 @@ describe("saveVerification", () => {
     );
     expect(upload).toHaveBeenNthCalledWith(
       2,
-      "user-123/document-1717977600000.png",
+      "user-123/document-1717977600000.jpg",
       "decoded-image",
       {
-        contentType: "image/png",
+        contentType: "image/jpeg",
         upsert: false,
       },
     );
     expect(supabase.rpc).toHaveBeenCalledWith("submit_verification", {
       p_selfie_uri: "user-123/selfie-1717977600000.jpg",
-      p_document_uri: "user-123/document-1717977600000.png",
+      p_document_uri: "user-123/document-1717977600000.jpg",
       p_extracted_first_name: "Maria",
       p_extracted_last_name: "Santos",
       p_extracted_age: 28,
       p_mismatch_reasons: ["Age needs manual review"],
     });
     expect(result.data.selfieUri).toBe("user-123/selfie-1717977600000.jpg");
-    expect(result.data.documentUri).toBe("user-123/document-1717977600000.png");
+    expect(result.data.documentUri).toBe("user-123/document-1717977600000.jpg");
     expect(result.data.mismatchReasons).toEqual(["Age needs manual review"]);
   });
 
@@ -203,7 +203,7 @@ describe("saveVerification", () => {
 
     expect(supabase.rpc).toHaveBeenCalledWith("submit_verification", {
       p_selfie_uri: "user-123/selfie-1717977600000.jpg",
-      p_document_uri: "user-123/document-1717977600000.png",
+      p_document_uri: "user-123/document-1717977600000.jpg",
       p_extracted_first_name: null,
       p_extracted_last_name: "Santos",
       p_extracted_age: null,
@@ -248,7 +248,7 @@ describe("saveVerification", () => {
     });
     (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({
       exists: true,
-      size: 7 * 1024 * 1024,
+      size: 11 * 1024 * 1024,
     });
 
     await expect(

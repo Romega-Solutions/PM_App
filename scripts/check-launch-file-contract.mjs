@@ -34,48 +34,23 @@ const requiredFiles = [
   },
   {
     path: "src/features/account/screens/PreferencesScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "account-preferences-launch-state-notice",
-      "Preference-based discovery",
-      "do not guarantee a match",
-      "account availability",
-    ],
+    markers: ["usePreferences", "savePreferences", "GOAL_OPTIONS"],
   },
   {
     path: "src/features/account/screens/VerificationUploadScreen.tsx",
-    markers: [
-      "LaunchStateNotice",
-      "verification-upload-launch-state-notice",
-      "Review-based verification",
-      "Skipping does not block account setup",
-      "verified badge appears only after approval",
-      "Submitting files does not automatically approve a verified badge",
-    ],
+    markers: ["useVerificationUpload", "once it's approved", "not their intentions"],
   },
   {
     path: "src/features/account/screens/WelcomeCompleteScreen.tsx",
-    markers: [
-      "Profile setup complete",
-      "Matching can still vary",
-      "Enter PinayMate",
-      "Review settings first",
-    ],
+    markers: ["useWelcomeData", "You're hidden from others until you're verified.", "/(main)"],
   },
   {
     path: "src/features/auth/screens/SignUpScreen.tsx",
-    markers: [
-      "Start with email or social signup",
-      "Complete the same trusted profile",
-      "SocialAuthButtons",
-    ],
+    markers: ["useSignUp", "needsVerification", "/(auth)/verify-email"],
   },
   {
     path: "src/features/auth/screens/VerifyEmailScreen.tsx",
-    markers: [
-      "Email verification confirms sign-in and keeps your account protected",
-      "does not publish your profile",
-    ],
+    markers: ["email_confirmed_at", "resendVerificationEmail", "/(auth)/verification-success"],
   },
   {
     path: "app/(auth)/verify-phone.tsx",
@@ -104,9 +79,9 @@ const requiredFiles = [
   {
     path: "src/features/messaging/hooks/useMessages.ts",
     markers: [
-      "getMessagesByConversationId",
+      "getMessagesAfterConversation",
       "if (!userId || (!conversationId && !recipientId)) return",
-      "await getMessagesByConversationId(conversationId, 100)",
+      "await getMessagesAfterConversation(conversationId)",
       "markConversationAsRead",
     ],
   },
@@ -117,7 +92,7 @@ const requiredFiles = [
       "markAsRead",
       "void markAsRead()",
       "setCreatedConversationId(sentMessage.conversation_id)",
-      "Photo sharing unlocks after your first text starts this matched conversation",
+      "PHOTO_AFTER_FIRST_MESSAGE",
     ],
   },
   {
@@ -210,7 +185,7 @@ const requiredFiles = [
     path: "scripts/check-product-design-contract.mjs",
     markers: [
       "PM_App product design contract",
-      "Preference-based discovery",
+      "redesignedScreens",
       "Private chat photo",
       "PRODUCT_DESIGN_QA_STANDARD.md",
     ],
@@ -226,10 +201,9 @@ const requiredFiles = [
   },
   {
     path: "app/(main)/profile-settings/notifications.tsx",
+    // Redesign (Dec 6): toggles on the kit; delivery sentences stay.
     markers: [
-      "LaunchStateNotice",
-      "notification-settings-launch-state-notice",
-      "Notification controls",
+      "ToggleRow",
       "Push and email delivery depend on your device settings",
       "Delivery depends on your device and contact settings",
     ],
@@ -470,7 +444,7 @@ const requiredFiles = [
   {
     path: "supabase/LAUNCH_MIGRATION_MANIFEST.md",
     markers: [
-      "04_production_core_hardening.sql",
+      "04_production_security_hardening.sql",
       "20260610090000_restore_legacy_security_primitives.sql",
       "20260611120000_secure_send_message_rpc.sql",
       "20260611141000_restrict_conversation_creation_rpc.sql",
@@ -626,8 +600,17 @@ const requiredFiles = [
       "VERIFICATION_SIGN_IN_ERROR",
       "VERIFICATION_UPLOAD_ERROR",
       "VERIFICATION_SUBMIT_ERROR",
-      "MAX_VERIFICATION_IMAGE_BYTES",
+      "sanitizePhotoForUpload",
       "First name needs manual review",
+    ],
+  },
+  {
+    path: "src/services/privateImageUpload.ts",
+    markers: [
+      "MAX_PHOTO_UPLOAD_BYTES = 10 * 1024 * 1024",
+      "expo-image-manipulator",
+      "SaveFormat.JPEG",
+      "JPEG, PNG, WebP, or HEIC",
     ],
   },
   {
@@ -705,13 +688,8 @@ const requiredFiles = [
   {
     path: "app/(main)/profile-settings/privacy.tsx",
     markers: [
-      "LaunchStateNotice",
-      "privacy-settings-launch-state-notice",
+      "ToggleRow",
       "settingsLoadError",
-      "privacy preferences",
-      "current app access, safety review, and support process",
-      "Profile visibility, read receipts, and account deletion requests follow",
-      "Toggles are locked until PinayMate loads your saved privacy",
       "savingSetting !== null",
       "Your profile is hidden",
       "support may contact you before closing the request",
@@ -722,36 +700,31 @@ const requiredFiles = [
     markers: [
       "Support by email",
       "PinayMate support is email-first",
-      "not emergency service, live chat, or instant moderation",
+      "not emergency service, live chat, or instant",
       "Do not send passwords, payment details, ID documents, or private message screenshots by email",
     ],
   },
   {
     path: "app/(main)/profile-settings/about.tsx",
     markers: [
-      "Dating with more context",
-      "relationship intent, profile clarity",
-      "Verification review",
+      "know each other as equals",
+      "not a marriage or introduction agency",
     ],
   },
   {
     path: "src/features/profile/screens/ProfileScreen.tsx",
-    markers: [
-      "Profile access",
-      "Discovery and connection features",
-      "review status, and available app access",
-    ],
+    markers: ["GET_VERIFIED_TITLE", "handleLogout", "is_verified"],
   },
   {
     path: "src/features/matching/screens/DiscoverScreen.tsx",
+    // Redesign (Dec 7): behaviour, not sentences. Report and Block stay reachable,
+    // filters stay one tap away, and the empty state makes no matching promise.
     markers: [
-      "LaunchStateNotice",
-      "discover-launch-state-notice",
-      "Preference-based discovery",
-      "Visibility settings are respected",
-      "report anything that feels off",
-      "who is currently available",
-      "Privacy settings, profile review, distance filters",
+      "REPORT_LABEL",
+      "BLOCK_LABEL",
+      "/(modals)/report-user",
+      "/(modals)/filters",
+      "You've seen everyone for now",
     ],
   },
   {

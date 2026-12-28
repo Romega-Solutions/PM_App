@@ -75,8 +75,6 @@ export const useSignIn = () => {
       if (error && error.code === "PGRST116") {
         // No profile found, create one and redirect to account setup
         const userTypeValue = userMetadata?.user_type || "foreigner";
-        // Set gender based on user type: filipina = female, foreigner = male
-        const genderValue = userTypeValue === "filipina" ? "female" : "male";
 
         try {
           const { error: insertError } = await supabase
@@ -86,7 +84,8 @@ export const useSignIn = () => {
               email: session.user.email,
               first_name: userMetadata?.first_name || "",
               user_type: userTypeValue,
-              gender: genderValue,
+              gender: null,
+              looking_for_gender: "both",
             })
             .select()
             .single();

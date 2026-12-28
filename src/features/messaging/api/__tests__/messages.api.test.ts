@@ -2,9 +2,12 @@ import { supabase } from "@/src/config/supabase";
 import {
   deleteChatImage,
   deleteMessage,
+  getMessagesAfterConversation,
   hydrateMessageMedia,
   markConversationAsRead,
   markMessagesAsRead,
+  MESSAGE_BLOCKED_ERROR,
+  MESSAGE_RATE_LIMIT_ERROR,
   sendImageMessage,
   sendTextMessage,
   updateMessageStatus,
@@ -320,6 +323,54 @@ describe("messages.api media handling", () => {
       expect(supabase.rpc).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
+
+    it("returns a friendly rate-limit error on PT429 without retrying", async () => {
+      const errorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (supabase.rpc as jest.Mock).mockResolvedValue({
+        data: null,
+        error: {
+          code: "PT429",
+          message: "Too many requests. Please wait and try again.",
+        },
+      });
+
+      const result = await sendTextMessage(
+        CURRENT_USER_ID,
+        RECIPIENT_ID,
+        "Hello",
+      );
+
+      expect(supabase.rpc).toHaveBeenCalledTimes(1);
+      expect(result.data).toBeNull();
+      expect(result.error?.message).toBe(MESSAGE_RATE_LIMIT_ERROR);
+      errorSpy.mockRestore();
+    });
+
+    it("returns a blocked-chat error when the database rejects with 42501", async () => {
+      const errorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (supabase.rpc as jest.Mock).mockResolvedValue({
+        data: null,
+        error: {
+          code: "42501",
+          message: "Conversation is blocked by a member safety setting",
+        },
+      });
+
+      const result = await sendTextMessage(
+        CURRENT_USER_ID,
+        RECIPIENT_ID,
+        "Hello",
+      );
+
+      expect(supabase.rpc).toHaveBeenCalledTimes(1);
+      expect(result.data).toBeNull();
+      expect(result.error?.message).toBe(MESSAGE_BLOCKED_ERROR);
+      errorSpy.mockRestore();
+    });
   });
 
   describe("message state RPCs", () => {
@@ -421,5 +472,53 @@ describe("messages.api media handling", () => {
       expect(remove).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
+  });
+});
+
+describe("getMessagesAfterConversation", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (supabase.auth.getUser as jest.Mock).mockResolvedValue({
+      data: { user: { id: CURRENT_USER_ID } },
+      error: null,
+    });
+  });
+
+  it("returns an empty catch-up without error", async () => {
+    const limit = jest.fn().mockResolvedValue({ data: [], error: null });
+    const order = jest.fn(() => ({ limit }));
+    const gt = jest.fn(() => ({ order }));
+    const eq = jest.fn(() => ({ gt }));
+    const select = jest.fn(() => ({ eq }));
+    (supabase.from as jest.Mock).mockReturnValue({ select });
+
+    const result = await getMessagesAfterConversation(
+      CONVERSATION_ID,
+      "2026-12-01T00:00:00.000Z",
+    );
+
+    expect(gt).toHaveBeenCalledWith("created_at", "2026-12-01T00:00:00.000Z");
+    expect(result).toEqual({ data: [], error: null });
+  });
+
+  it("includes messages sent by the signed-in user on another device", async () => {
+    const ownMessage = baseMessage({
+      id: SECOND_MESSAGE_ID,
+      sender_id: CURRENT_USER_ID,
+      created_at: "2026-12-01T00:01:00.000Z",
+    });
+    const limit = jest.fn().mockResolvedValue({ data: [ownMessage], error: null });
+    const order = jest.fn(() => ({ limit }));
+    const gt = jest.fn(() => ({ order }));
+    const eq = jest.fn(() => ({ gt }));
+    const select = jest.fn(() => ({ eq }));
+    (supabase.from as jest.Mock).mockReturnValue({ select });
+
+    const result = await getMessagesAfterConversation(
+      CONVERSATION_ID,
+      "2026-12-01T00:00:00.000Z",
+    );
+
+    expect(result.data).toEqual([ownMessage]);
   });
 });

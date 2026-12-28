@@ -49,11 +49,11 @@ describe("preferencesApi", () => {
 
     expect(supabase.from).toHaveBeenCalledWith("profiles");
     expect(query.update).toHaveBeenCalledWith({
-      interested_in: "Women",
+      interested_in: "Everyone",
       age_min: 24,
       age_max: 36,
       max_distance_km: 80,
-      looking_for_gender: "female",
+      looking_for_gender: "both",
       age_preference_min: 24,
       age_preference_max: 36,
       distance_preference_km: 80,
@@ -76,12 +76,12 @@ describe("preferencesApi", () => {
 
     expect(query.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        interested_in: "Men",
-        looking_for_gender: "male",
+        interested_in: "Everyone",
+        looking_for_gender: "both",
         age_preference_min: 24,
         age_preference_max: 36,
         distance_preference_km: 80,
-        relationship_goal: "marriage",
+        relationship_goal: "long-term",
       }),
     );
   });
@@ -93,7 +93,8 @@ describe("preferencesApi", () => {
     ["casual dating", "dating"],
     ["still deciding", "dating"],
     ["friendship first", "friendship"],
-    ["Marriage", "marriage"],
+    // "Marriage" is no longer offered; older values save as long-term.
+    ["Marriage", "long-term"],
   ])("accepts UI relationship label %s as %s", async (label, canonical) => {
     const query = mockSignedInUpdate();
 

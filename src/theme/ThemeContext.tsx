@@ -27,13 +27,13 @@ const defaultTheme: AppTheme = {
   fontSizes,
   lineHeights,
   textStyles,
-  isDark: true, // App is dark mode first
+  isDark: false, // Light mode only for beta; dark mode deferred post-beta
 };
 
 const ThemeContext = createContext<AppTheme>(defaultTheme);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const isDark = true;
+  const isDark = false;
 
   const themeValue = useMemo<AppTheme>(() => {
     return {

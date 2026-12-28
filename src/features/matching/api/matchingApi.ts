@@ -1,5 +1,9 @@
 // src/features/matching/api/matchingApi.ts
 import { supabase } from "@/src/config/supabase";
+import {
+  withSignedProfilePhotos,
+  withSignedProfilePhotosList,
+} from "@/src/features/profile/api/profilePhotoUrls";
 import { Match, Profile, SwipeResult } from "../types";
 
 const MATCHING_PROFILE_SELECT = `
@@ -30,6 +34,12 @@ const MATCHING_PROFILE_SELECT = `
   last_active_at
 `;
 
+// Discover also reads nationality once 20261207120000_add_member_nationality.sql
+// is applied. Until then the view has no such column, so the query falls back to
+// the list above instead of failing.
+const DISCOVER_PROFILE_SELECT = MATCHING_PROFILE_SELECT.replace("country,", "country,\n  nationality,");
+const UNDEFINED_COLUMN = "42703";
+
 const DISCOVERY_LOAD_ERROR =
   "Discovery could not load. Check your connection and try again.";
 const MATCHES_LOAD_ERROR =
@@ -48,20 +58,14 @@ export const calculateMatchScore = (
   let score = 0;
 
   // 1. RELATIONSHIP GOAL MATCH (25 points max)
-  if (currentUser.relationship_goal && candidate.relationship_goal) {
-    if (currentUser.relationship_goal === candidate.relationship_goal) {
+  // "Marriage" is no longer offered; older stored values count as long-term.
+  const goalOf = (goal?: string | null) => (goal === "marriage" ? "long-term" : goal);
+  const userGoal = goalOf(currentUser.relationship_goal);
+  const candidateGoal = goalOf(candidate.relationship_goal);
+  if (userGoal && candidateGoal) {
+    if (userGoal === candidateGoal) {
       score += 25; // Perfect match
-    } else if (
-      (currentUser.relationship_goal === "long-term" &&
-        candidate.relationship_goal === "marriage") ||
-      (currentUser.relationship_goal === "marriage" &&
-        candidate.relationship_goal === "long-term")
-    ) {
-      score += 20; // Compatible serious intentions
-    } else if (
-      currentUser.relationship_goal === "dating" ||
-      candidate.relationship_goal === "dating"
-    ) {
+    } else if (userGoal === "dating" || candidateGoal === "dating") {
       score += 10; // Open to different levels
     }
   }
@@ -222,9 +226,37 @@ export const MATCHING_ERRORS = {
   PASS: "Pass did not save. Check your connection and try again.",
   UNDO: "Undo did not complete. Check your connection and try again.",
   SUPERLIKE: "Super like did not send. Check your connection and try again.",
+  RATE_LIMITED: "You are swiping too quickly. Wait a moment and try again.",
 } as const;
 
-const getSafeMatchingActionError = (action: MatchingAction): string => {
+const getCanonicalPairKey = (userA: string, userB: string): string =>
+  [userA, userB].sort().join(":");
+
+const getTimestampMs = (value?: string | null): number => {
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const isRateLimitError = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  const record = error as { code?: unknown; status?: unknown; message?: unknown };
+  if (record.code === "PT429" || record.status === 429) return true;
+  if (typeof record.message === "string") {
+    const lower = record.message.toLowerCase();
+    return lower.includes("too many") || lower.includes("rate_limited");
+  }
+  return false;
+};
+
+const getSafeMatchingActionError = (
+  action: MatchingAction,
+  error?: unknown,
+): string => {
+  if (isRateLimitError(error)) {
+    return MATCHING_ERRORS.RATE_LIMITED;
+  }
+
   if (action === "pass") {
     return MATCHING_ERRORS.PASS;
   }
@@ -287,32 +319,41 @@ export const fetchDiscoverProfiles = async (
     ];
 
     // Build query - fetch MORE profiles for better scoring
-    let query = supabase
-      .from("discoverable_profiles")
-      .select(MATCHING_PROFILE_SELECT)
-      .eq("user_type", targetUserType)
-      .eq("is_verified", true)
-      .eq("is_active", true)
-      .not("id", "in", `(${excludedIds.join(",")})`)
-      .limit(limit * 3); // Fetch 3x to allow for better scoring
+    const buildQuery = (columns: string) => {
+      let query = supabase
+        .from("discoverable_profiles")
+        .select(columns)
+        .eq("user_type", targetUserType)
+        .eq("is_verified", true)
+        .eq("is_active", true)
+        .not("id", "in", `(${excludedIds.join(",")})`)
+        .limit(limit * 3); // Fetch 3x to allow for better scoring
 
-    // Filter by gender preference
-    if (
-      currentUser.looking_for_gender &&
-      currentUser.looking_for_gender !== "both"
-    ) {
-      query = query.eq("gender", currentUser.looking_for_gender);
-    }
+      // Filter by gender preference
+      if (
+        currentUser.looking_for_gender &&
+        currentUser.looking_for_gender !== "both"
+      ) {
+        query = query.eq("gender", currentUser.looking_for_gender);
+      }
 
-    // Filter by age preference (hard filter)
-    if (currentUser.age_preference_min) {
-      query = query.gte("age", currentUser.age_preference_min);
-    }
-    if (currentUser.age_preference_max) {
-      query = query.lte("age", currentUser.age_preference_max);
-    }
+      // Filter by age preference (hard filter)
+      if (currentUser.age_preference_min) {
+        query = query.gte("age", currentUser.age_preference_min);
+      }
+      if (currentUser.age_preference_max) {
+        query = query.lte("age", currentUser.age_preference_max);
+      }
+      return query;
+    };
 
-    const { data: profiles, error } = await query;
+    let result = await buildQuery(DISCOVER_PROFILE_SELECT);
+    if (result.error?.code === UNDEFINED_COLUMN) {
+      result = await buildQuery(MATCHING_PROFILE_SELECT);
+    }
+    const { error } = result;
+    // The column list is built at runtime, so supabase-js can't infer the row type.
+    const profiles = result.data as unknown as Profile[] | null;
 
     if (error) {
       return { data: null, error: DISCOVERY_LOAD_ERROR };
@@ -332,7 +373,9 @@ export const fetchDiscoverProfiles = async (
     scoredProfiles.sort((a, b) => b.matchScore - a.matchScore);
 
     // Take top matches up to limit
-    const topMatches = scoredProfiles.slice(0, limit);
+    const topMatches = await withSignedProfilePhotosList(
+      scoredProfiles.slice(0, limit),
+    );
 
     return { data: topMatches, error: null };
   } catch {
@@ -362,7 +405,7 @@ export const likeProfile = async (
     });
 
     if (error) {
-      return { success: false, error: getSafeMatchingActionError("like") };
+      return { success: false, error: getSafeMatchingActionError("like", error) };
     }
 
     const result = (
@@ -379,7 +422,9 @@ export const likeProfile = async (
     return {
       success: true,
       isMatch: Boolean(result.is_match),
-      matchedProfile: result.matched_profile || undefined,
+      matchedProfile: result.matched_profile
+        ? await withSignedProfilePhotos(result.matched_profile)
+        : undefined,
     };
   } catch {
     console.error("Error liking profile.");
@@ -409,7 +454,7 @@ export const passProfile = async (
     });
 
     if (error) {
-      return { success: false, error: getSafeMatchingActionError("pass") };
+      return { success: false, error: getSafeMatchingActionError("pass", error) };
     }
 
     return { success: true };
@@ -444,9 +489,30 @@ export const getMatches = async (
       return { data: [], error: null };
     }
 
+    // Mutual matches create two directional likes rows (A->B and B->A).
+    // Collapse them into one canonical row per unordered user pair, keeping the
+    // most recent timestamp so cards and keys stay unique.
+    const canonicalLikesByPair = new Map<string, (typeof likes)[number]>();
+    for (const like of likes) {
+      const pairKey = getCanonicalPairKey(like.from_user_id, like.to_user_id);
+      const existing = canonicalLikesByPair.get(pairKey);
+      if (
+        !existing ||
+        getTimestampMs(like.matched_at || like.created_at) >
+          getTimestampMs(existing.matched_at || existing.created_at)
+      ) {
+        canonicalLikesByPair.set(pairKey, like);
+      }
+    }
+    const canonicalLikes = Array.from(canonicalLikesByPair.values());
+
     // Get the matched user IDs (the other person in each match)
-    const matchedUserIds = likes.map((like) =>
-      like.from_user_id === userId ? like.to_user_id : like.from_user_id,
+    const matchedUserIds = Array.from(
+      new Set(
+        canonicalLikes.map((like) =>
+          like.from_user_id === userId ? like.to_user_id : like.from_user_id,
+        ),
+      ),
     );
 
     // Fetch profiles for all matched users
@@ -459,27 +525,39 @@ export const getMatches = async (
       return { data: null, error: MATCHES_LOAD_ERROR };
     }
 
+    const signedProfiles = await withSignedProfilePhotosList(profiles);
+
     // Combine likes with profiles. If the profile is no longer discoverable
     // because of privacy/blocking/moderation state, omit it instead of
     // returning a broken or misleading match card.
-    const matches: Match[] = likes.flatMap((like) => {
-      const matchedUserId =
-        like.from_user_id === userId ? like.to_user_id : like.from_user_id;
-      const profile = profiles?.find((p) => p.id === matchedUserId);
+    const seenProfileIds = new Set<string>();
+    const matches: Match[] = canonicalLikes
+      .flatMap((like) => {
+        const matchedUserId =
+          like.from_user_id === userId ? like.to_user_id : like.from_user_id;
+        if (seenProfileIds.has(matchedUserId)) {
+          return [];
+        }
+        const profile = signedProfiles.find((p) => p.id === matchedUserId);
 
-      if (!profile) {
-        return [];
-      }
+        if (!profile) {
+          return [];
+        }
 
-      return [
-        {
-          id: like.id,
-          profile,
-          matched_at: like.matched_at || like.created_at,
-          is_mutual: true,
-        },
-      ];
-    });
+        seenProfileIds.add(matchedUserId);
+        return [
+          {
+            id: like.id,
+            profile,
+            matched_at: like.matched_at || like.created_at,
+            is_mutual: true,
+          },
+        ];
+      })
+      .sort(
+        (left, right) =>
+          getTimestampMs(right.matched_at) - getTimestampMs(left.matched_at),
+      );
 
     return { data: matches, error: null };
   } catch {
@@ -522,7 +600,7 @@ export const getLikesReceived = async (
       return { data: null, error: LIKES_LOAD_ERROR };
     }
 
-    return { data: profiles, error: null };
+    return { data: await withSignedProfilePhotosList(profiles), error: null };
   } catch {
     console.error("Error fetching received likes.");
     return { data: null, error: LIKES_LOAD_ERROR };

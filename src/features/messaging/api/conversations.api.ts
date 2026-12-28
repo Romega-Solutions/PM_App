@@ -7,6 +7,7 @@
  */
 
 import { supabase } from "@/src/config/supabase";
+import { withSignedProfilePhotosList } from "@/src/features/profile/api/profilePhotoUrls";
 import type { ConversationWithUser } from "../types/messaging.types";
 
 const CONVERSATIONS_FETCH_ERROR =
@@ -15,6 +16,93 @@ const CONVERSATION_FETCH_ERROR =
   "Conversation could not be loaded. Check your connection and try again.";
 const CONVERSATION_SIGN_IN_ERROR =
   "Please sign in before opening conversations.";
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
+function getCanonicalPairKey(conv: ConversationWithUser): string {
+  if (conv.participant_1_id && conv.participant_2_id) {
+    return [conv.participant_1_id, conv.participant_2_id].sort().join(":");
+  }
+  return conv.other_user.id || conv.id;
+}
+
+function getConversationTimestampMs(conv: ConversationWithUser): number {
+  const raw = conv.last_message_at || conv.updated_at || conv.created_at;
+  if (!raw) return 0;
+  const parsed = new Date(raw).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function dedupeConversationsByPair(
+  conversations: ConversationWithUser[],
+): ConversationWithUser[] {
+  const byPair = new Map<string, ConversationWithUser>();
+
+  for (const conv of conversations) {
+    const pairKey = getCanonicalPairKey(conv);
+    const existing = byPair.get(pairKey);
+
+    if (!existing) {
+      byPair.set(pairKey, conv);
+      continue;
+    }
+
+    const currentTime = getConversationTimestampMs(conv);
+    const existingTime = getConversationTimestampMs(existing);
+    const preferred = currentTime >= existingTime ? conv : existing;
+    const secondary = preferred === conv ? existing : conv;
+
+    byPair.set(pairKey, {
+      ...preferred,
+      unread_count: Math.max(
+        preferred.unread_count || 0,
+        secondary.unread_count || 0,
+      ),
+    });
+  }
+
+  return Array.from(byPair.values()).sort(
+    (left, right) =>
+      getConversationTimestampMs(right) - getConversationTimestampMs(left),
+  );
+}
+
+/**
+ * Returns true if the current user has blocked the recipient.
+ * Reverse blocks (recipient blocked current user) are also enforced server-side
+ * on send_message.
+ */
+export async function checkChatAccessBlocked(
+  currentUserId: string,
+  recipientId: string,
+): Promise<boolean> {
+  const normalizedCurrent = currentUserId.trim();
+  const normalizedRecipient = recipientId.trim();
+  if (!isUuid(normalizedCurrent) || !isUuid(normalizedRecipient)) {
+    return false;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("user_blocks")
+      .select("id")
+      .eq("blocker_id", normalizedCurrent)
+      .eq("blocked_user_id", normalizedRecipient)
+      .limit(1);
+
+    if (error) {
+      return false;
+    }
+
+    return Boolean(data && data.length > 0);
+  } catch {
+    return false;
+  }
+}
 
 type ConversationRpcRow = {
   id: string;
@@ -77,7 +165,19 @@ export async function getConversationsForUser(
       };
     });
 
-    return { data: conversationsWithUsers, error: null };
+    const dedupedConversations = dedupeConversationsByPair(conversationsWithUsers);
+    // One signing request for every participant's photos (private bucket).
+    const signedUsers = await withSignedProfilePhotosList(
+      dedupedConversations.map((conversation) => conversation.other_user),
+    );
+
+    return {
+      data: dedupedConversations.map((conversation, index) => ({
+        ...conversation,
+        other_user: signedUsers[index] ?? conversation.other_user,
+      })),
+      error: null,
+    };
   } catch {
     console.error("Failed to fetch conversations.");
     return {

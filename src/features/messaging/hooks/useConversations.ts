@@ -15,7 +15,9 @@
 
 import type { ActiveConversation } from "@/src/stores/chatStore";
 import { useChatStore } from "@/src/stores/chatStore";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import NetInfo from "@react-native-community/netinfo";
+import { AppState, type AppStateStatus } from "react-native";
 import { getConversationsForUser } from "../api/conversations.api";
 import type { ConversationWithUser } from "../types/messaging.types";
 
@@ -50,6 +52,8 @@ export function useConversations({
   const [conversations, setConversations] = useState<ConversationWithUser[]>(
     [],
   );
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const wasConnectedRef = useRef<boolean | null>(null);
 
   const loadConversations = useCallback(async () => {
     if (!userId) return;
@@ -97,6 +101,33 @@ export function useConversations({
       loadConversations();
     }
   }, [autoLoad, userId, loadConversations]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const appStateSubscription = AppState.addEventListener(
+      "change",
+      (nextState) => {
+        const returnedToForeground =
+          appStateRef.current !== "active" && nextState === "active";
+        appStateRef.current = nextState;
+        if (returnedToForeground) void loadConversations();
+      },
+    );
+
+    const networkSubscription = NetInfo.addEventListener((state) => {
+      const connected = Boolean(state.isConnected && state.isInternetReachable !== false);
+      if (wasConnectedRef.current === false && connected) {
+        void loadConversations();
+      }
+      wasConnectedRef.current = connected;
+    });
+
+    return () => {
+      appStateSubscription.remove();
+      networkSubscription();
+    };
+  }, [loadConversations, userId]);
 
   return {
     conversations,

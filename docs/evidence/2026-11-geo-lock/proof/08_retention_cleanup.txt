@@ -1,0 +1,25 @@
+# 2026-12-04 local rebuild: main (4b59405) + PR #28 rebuild fixes + this branch, project geo48b, pg_cron 1.6.4
+== re-apply 20261204090000 (idempotency)
+NOTICE:  extension "pg_cron" already exists, skipping
+exit=0
+signup-signals-purge-old|0 18 * * 0|SELECT public.purge_old_signup_signals(INTERVAL '90 days')|t
+signup-signals-purge-orphans|5 18 * * 0|SELECT public.purge_orphan_signup_signals(INTERVAL '7 days')|t
+1.6.4
+== 08
+psql exit=0
+NOTICE:  PASS: clean-up grants and search_path
+NOTICE:  PASS: age rule deleted 1 row(s) (91 d gone, 89 d kept); orphan rule deleted 1 row(s) (8 d orphan gone, 6 d orphan and live user kept); left: a2,a4,a5
+NOTICE:  PASS: deleted-account row purged by the 7-day rule
+NOTICE:  PASS: weekly jobs scheduled: signup-signals-purge-old [0 18 * * 0] SELECT public.purge_old_signup_signals(INTERVAL '90 days') | signup-signals-purge-orphans [5 18 * * 0] SELECT public.purge_orphan_signup_signals(INTERVAL '7 days')
+== 07
+psql exit=0
+NOTICE:  PASS: grants, RLS, and search_path checks
+NOTICE:  PASS: writer normalisation and orphan purge
+NOTICE:  PASS: get_my_signup_signal is scoped to auth.uid()
+== 04
+psql exit=0
+ PASS: production hardening report/block/unmatch/messaging/privacy discovery safety smoke test completed; transaction will roll back
+== 05
+psql exit=0
+NOTICE:  PASS: storage buckets, launch RPCs, RLS tables, and discovery visibility view are present.
+ PASS: release preflight audit completed; transaction will roll back

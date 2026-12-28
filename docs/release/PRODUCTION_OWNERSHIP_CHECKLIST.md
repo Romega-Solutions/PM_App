@@ -52,8 +52,8 @@ Required evidence:
 
 - `eas whoami` output captured by owner without exposing tokens.
 - EAS project owner/team screenshot or CLI evidence.
-- Android package: `com.romegasolutions.Pinaymate`.
-- iOS bundle ID: `com.romegasolutions.Pinaymate`.
+- Android package: `com.pinaymate.app`.
+- iOS bundle ID: `com.pinaymate.app`.
 - Release builds can be created by a shared Romega account or team, not only one personal login.
 - Recovery access exists for at least two people.
 

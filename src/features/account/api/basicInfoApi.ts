@@ -21,7 +21,7 @@ export type BasicInfoPayload = {
   firstName: string;
   lastName: string;
   age: number;
-  gender: string;
+  gender: string | null;
   userType: UserType;
   createdAt?: string;
 };
@@ -162,4 +162,39 @@ export async function clearBasicInfo(): Promise<void> {
   } catch {
     console.error("Error clearing basic info.");
   }
+}
+
+const NATIONALITY_INPUT_ERROR = "Enter your nationality, for example American.";
+
+/** Keeps a typed nationality tidy: single spaces, 2 to 60 characters (the database CHECK). */
+export function normalizeNationality(value: string): string {
+  const trimmed = value.replace(/\s+/g, " ").trim();
+  if (trimmed.length < 2 || trimmed.length > 60) {
+    throw new Error(NATIONALITY_INPUT_ERROR);
+  }
+  return trimmed;
+}
+
+/**
+ * Members outside the Philippines can save their nationality, shown on their
+ * profile next to their city. Needs 20261226090000_add_member_nationality_and_neutral_signup.sql.
+ */
+export async function saveNationality(value: string): Promise<{ ok: true; nationality: string }> {
+  const nationality = normalizeNationality(value);
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error(BASIC_INFO_SIGN_IN_ERROR);
+  }
+
+  const { error } = await supabase.from("profiles").update({ nationality }).eq("id", user.id);
+  if (error) {
+    console.error("Error saving nationality.");
+    throw new Error(BASIC_INFO_SAVE_ERROR);
+  }
+
+  return { ok: true, nationality };
 }

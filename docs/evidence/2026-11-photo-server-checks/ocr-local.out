@@ -1,0 +1,3 @@
+# 2026-12-04 OCR function cap, local stack
+1 MB + 1 byte -> 413 {"error":"The ID photo is too large to read. Use a photo under 1 MB.","code":"document_too_large","max_bytes":1048576}
+empty -> 400 {"error":"The ID photo is empty. Take or choose the photo again."}

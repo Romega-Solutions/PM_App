@@ -20,6 +20,7 @@ type DemoProfileOverride = Partial<
     | "occupation"
     | "education"
     | "location_name"
+    | "nationality"
     | "photos"
   >
 >;
@@ -84,6 +85,7 @@ export function getDemoProfileApiData(
     occupation: override.occupation ?? "Product demo reviewer",
     education: override.education ?? "Demo University",
     location_name: override.location_name ?? demoProfile.location,
+    nationality: override.nationality ?? (demoProfile.userType === "foreigner" ? "American" : null),
     photos:
       override.photos ??
       (demoProfile.photoUri ? [demoProfile.photoUri] : []),

@@ -55,6 +55,8 @@ import {
   type DemoPreviewUserType,
 } from "@/src/features/auth/demoMode";
 
+const EMPTY_STRING_ARRAY: string[] = [];
+
 function isMissingAuthSession(error: unknown) {
   return (
     typeof error === "object" &&
@@ -83,7 +85,7 @@ function getSeedMatches(
       image: profile.image || undefined,
       verified: false,
       mutual: index % 3 !== 1,
-      gender: profile.userType === "foreigner" ? "male" : "female",
+      gender: null,
       matchedAt: new Date(
         Date.now() - (index + 1) * 36 * 60 * 60 * 1000,
       ).toISOString(),
@@ -105,10 +107,10 @@ export default function LikesScreen() {
   const demoActionOpacity = React.useRef(new Animated.Value(0)).current;
   const demoUserType = useAuthStore((state) => state.demoUserType);
   const hiddenSeedProfileIds = useDemoMatchingStore(
-    (state) => state.hiddenProfileIds || [],
+    (state) => state.hiddenProfileIds ?? EMPTY_STRING_ARRAY,
   );
   const passedSeedProfileIds = useDemoMatchingStore(
-    (state) => state.passedProfileIds || [],
+    (state) => state.passedProfileIds ?? EMPTY_STRING_ARRAY,
   );
   const hideSeedProfile = useDemoMatchingStore((state) => state.hideProfile);
 
@@ -163,20 +165,29 @@ export default function LikesScreen() {
           "Showing demo matches while live matches refresh.",
         );
       } else if (dbMatches && dbMatches.length > 0) {
-        const displayMatches: Match[] = dbMatches.map((match) => ({
-          id: match.profile.id,
-          name: match.profile.first_name,
-          age: match.profile.age,
-          location: match.profile.city || "Location hidden",
-          image: match.profile.photos?.[0]
-            ? { uri: match.profile.photos[0] }
-            : undefined,
-          verified: match.profile.is_verified,
-          mutual: match.is_mutual,
-          gender:
-            match.profile.gender === "other" ? "female" : match.profile.gender,
-          matchedAt: match.matched_at,
-        }));
+        const seenProfileIds = new Set<string>();
+        const displayMatches: Match[] = dbMatches.flatMap((match) => {
+          const profileId = match.profile.id;
+          if (seenProfileIds.has(profileId)) {
+            return [];
+          }
+          seenProfileIds.add(profileId);
+          return [
+            {
+              id: profileId,
+              name: match.profile.first_name,
+              age: match.profile.age,
+              location: match.profile.city || "Location hidden",
+              image: match.profile.photos?.[0]
+                ? { uri: match.profile.photos[0] }
+                : undefined,
+              verified: match.profile.is_verified,
+              mutual: match.is_mutual,
+              gender: match.profile.gender ?? null,
+              matchedAt: match.matched_at,
+            },
+          ];
+        });
         setMatches(displayMatches);
         setUsingSeedMatches(false);
       } else {
@@ -480,7 +491,7 @@ export default function LikesScreen() {
         <View style={styles.grid}>
           {filteredMatches.map((match) => (
             <MatchCard
-              key={match.id}
+              key={`match:${String(match.id)}`}
               match={match}
               onMessage={() => handleMessage(match.id)}
               onUnmatch={() => handleUnmatch(match.id)}

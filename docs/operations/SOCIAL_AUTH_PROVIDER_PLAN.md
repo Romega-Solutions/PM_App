@@ -1,32 +1,37 @@
 # Social authentication provider plan
 
-Task #49 adds the client-side Google, Facebook, and Apple sign-in flows without
+This document tracks the client-side social sign-in integration without
 registering final provider applications or placing secrets in the repository.
 
-## Provider choices
+## Beta scope (Google-only)
 
 - **Google:** Supabase `signInWithOAuth` using PKCE and `expo-web-browser` on
-  native platforms. This works on Android, iOS, and web without shipping a
-  Google client secret in the app.
-- **Facebook:** Supabase `signInWithOAuth` using the same PKCE browser flow.
-  Facebook's app secret remains in the Supabase provider configuration.
-- **Apple on iOS:** Expo's official `expo-apple-authentication` package obtains
-  the native identity token, which is passed to Supabase
-  `signInWithIdToken` with a per-request SHA-256 nonce. The first available
-  Apple given name is saved before onboarding.
-- **Apple on Android and web:** Supabase Apple OAuth. Apple is shown everywhere
-  Google and Facebook are shown, while iOS uses Apple's native button and sheet.
+  native platforms, and `/social-auth-callback` on web. This works across
+  Android, iOS, and web without shipping a Google client secret in the app.
+- **Disabled for beta:** Facebook and Sign in with Apple are removed/disabled
+  for the beta release while Apple Developer enrollment is on hold.
 
-## Configuration still owned by the tech team
+## Pre-launch requirement (Apple App Store Guideline 4.8)
 
-Do not register final provider applications until the approved bundle ID is
-confirmed. The current app config remains `com.romegasolutions.Pinaymate`; the
-planned store ID is `com.pinaymate.app`.
+Before any public iOS App Store submission while Google sign-in remains active,
+**Sign in with Apple must be enabled** under Apple App Store Guideline 4.8.
+Implementation and device testing must cover:
 
-The tech team must configure provider credentials and allowed callback URLs in
-Supabase, Google, Meta, and Apple. Client secrets belong in those dashboards,
-never in `EXPO_PUBLIC_*` variables. If a future native provider SDK requires a
-public client ID, use the placeholders in `.env.example`.
+- Apple native identity token exchange (`signInWithIdToken` with SHA-256 nonce)
+  and `usesAppleSignIn` / `expo-apple-authentication`.
+- Hide My Email addresses (`*@privaterelay.appleid.com`) without deriving
+  display names from email strings.
+- Repeat Apple sign-ins where `fullName` is `null`.
+
+## Configuration owned by the tech team
+
+- **Bundle ID / Android package:** `com.pinaymate.app` (updated in `app.json`
+  and checked by ownership/redirect contract scripts).
+- **Dashboard credentials:** Configure Google OAuth credentials and allowed
+  callback URLs in Google Cloud and Supabase Auth dashboards. Client secrets
+  belong only in those dashboards, never in git or `EXPO_PUBLIC_*` variables.
+  If a future native SDK requires a public client ID, use the placeholders in
+  `.env.example`.
 
 Required app redirect:
 
@@ -34,6 +39,18 @@ Required app redirect:
 pinaymate://social-auth-callback
 ```
 
-New social accounts must explicitly choose a profile type and then complete
-the basic-information screen, including the 18+ age check. The database
-trigger's fallback `foreigner` value is not treated as user consent.
+## Onboarding and security invariants
+
+- **Existing accounts:** `routeAfterSocialSignIn` reads `public.profiles`
+  before routing. Accounts that have already completed basic info (or later
+  onboarding steps) route to the app or their next incomplete step even when
+  `user_metadata.user_type` is absent.
+- **New social accounts:** Members explicitly choose neutral location labels
+  (`"In the Philippines"` or `"Outside the Philippines"`) with zero gender
+  assumptions. The database trigger's fallback `foreigner` value is never
+  treated as explicit user choice.
+- **Column-grant safety:** Direct client updates to `profiles.user_type` and
+  `profiles.gender` are revoked. `saveSocialUserType` ensures the profile row
+  exists and stores the choice in auth metadata; `AccountBasicInfoScreen` then
+  persists `user_type` through the `save_basic_info` RPC along with the real
+  name and 18+ age check.
