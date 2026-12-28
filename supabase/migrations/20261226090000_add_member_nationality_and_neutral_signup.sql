@@ -3,7 +3,9 @@
 --
 -- Replaces the earlier 20261207120000_add_member_nationality.sql migration and
 -- reverts edits to the already-applied 999_restore_profile_visibility_filter.sql.
--- Version prefix 9991 sorts after 999 in Postgres schema_migrations ORDER BY version.
+-- Uses a standard 14-digit UTC timestamp matching recent migrations (safe for
+-- Supabase CLI local/remote version comparison; requires --include-all on
+-- existing projects where legacy version 999 is already recorded).
 
 BEGIN;
 

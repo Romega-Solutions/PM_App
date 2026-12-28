@@ -10,7 +10,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import { AppText, Button, Header, Notice, Screen, color, radius, space } from "@/src/ui";
 
 const SUPPORT_EMAIL = "support@pinaymate.com";
-const LAST_UPDATED = "December 7, 2026";
+const LAST_UPDATED = "December 26, 2026";
 
 const termsSections = [
   {
@@ -31,7 +31,11 @@ const termsSections = [
   },
   {
     title: "Respectful behavior",
-    body: "Members must use honest profile information, respectful messages, and clear intent. Harassment, impersonation, explicit pressure, scams, and money requests are not allowed. Do not post false or offensive content, send spam or advertising, or use PinayMate for anything illegal.",
+    body: "Members must use honest profile information, respectful messages, and clear intent. Harassment, impersonation, explicit pressure, scams, and money requests are not allowed. Do not post false or offensive content, send spam or advertising, offer, request, or advertise paid companionship, escort or sexual services, or marriage or partner arrangements for money, or use PinayMate for anything illegal.",
+  },
+  {
+    title: "Compliance with applicable laws",
+    body: "PinayMate operates in accordance with applicable laws of the Republic of the Philippines and applicable United States laws where relevant, and follows required safety and privacy protocols. By using PinayMate, you agree to comply with all applicable local, national, and international laws in your jurisdiction and wherever you travel or connect with other members.",
   },
   {
     title: "Your content",
@@ -47,7 +51,7 @@ const termsSections = [
   },
   {
     title: "Paid features",
-    body: "Any paid plan, with its price, billing, cancellation, and refund terms, will be shown before you pay. Prices shown anywhere else are for information only.",
+    body: "PinayMate is free to use during beta testing. In the future, we may introduce modest optional fees to help cover operating costs. Any paid plan, with its price, billing, cancellation, and refund terms, will be shown clearly before you pay. Prices shown anywhere else are for information only.",
   },
   {
     title: "Ending your account",

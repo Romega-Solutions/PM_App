@@ -11,12 +11,12 @@ import { Linking, StyleSheet, View } from "react-native";
 import { AppText, Button, Header, Notice, Screen, color, radius, space } from "@/src/ui";
 
 const SUPPORT_EMAIL = "support@pinaymate.com";
-const LAST_UPDATED = "December 7, 2026";
+const LAST_UPDATED = "December 26, 2026";
 
 const privacySections = [
   {
     title: "What we collect",
-    body: "Your email and password (stored securely; we can't read your password), your name, age, whether you're a Filipina or a member abroad, and your city. Your photos and the profile details you add, such as work, education, and what you're looking for. Your discovery preferences, likes, passes, matches, and messages. Reports and blocks you make, and the selfie and photo ID you send for verification.",
+    body: "Your email and password (stored securely; we can't read your password), your name, age, whether you are in the Philippines or outside the Philippines, and your city. Your photos and the profile details you add, such as work, education, and what you're looking for. Your discovery preferences, likes, passes, matches, and messages. Reports and blocks you make, and the selfie and photo ID you send for verification.",
   },
   {
     title: "How we use it",

@@ -177,7 +177,7 @@ export function normalizeNationality(value: string): string {
 
 /**
  * Members outside the Philippines can save their nationality, shown on their
- * profile next to their city. Needs 9991_add_member_nationality_and_neutral_signup.sql.
+ * profile next to their city. Needs 20261226090000_add_member_nationality_and_neutral_signup.sql.
  */
 export async function saveNationality(value: string): Promise<{ ok: true; nationality: string }> {
   const nationality = normalizeNationality(value);
