@@ -6,7 +6,7 @@ const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const expected = {
   appName: "Pinaymate",
-  slug: "Pinaymate",
+  slug: "pinaymate",
   scheme: "pinaymate",
   iosBundleIdentifier: "com.pinaymate.app",
   androidPackage: "com.pinaymate.app",
