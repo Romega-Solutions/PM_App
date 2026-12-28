@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Pinaymate",
-    "slug": "Pinaymate",
+    "slug": "pinaymate",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -98,9 +98,9 @@
         "origin": false
       },
       "eas": {
-        "projectId": "2fa7007a-ece6-4e00-8a9a-a04488f58e9a"
+        "projectId": "a178210f-4f35-4527-8777-6a6bea8c79ca"
       }
     },
-    "owner": "romegasolutions"
+    "owner": "romega-solutions"
   }
 }
