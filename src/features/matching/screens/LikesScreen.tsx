@@ -85,7 +85,7 @@ function getSeedMatches(
       image: profile.image || undefined,
       verified: false,
       mutual: index % 3 !== 1,
-      gender: profile.userType === "foreigner" ? "male" : "female",
+      gender: null,
       matchedAt: new Date(
         Date.now() - (index + 1) * 36 * 60 * 60 * 1000,
       ).toISOString(),
@@ -183,10 +183,7 @@ export default function LikesScreen() {
                 : undefined,
               verified: match.profile.is_verified,
               mutual: match.is_mutual,
-              gender:
-                match.profile.gender === "other"
-                  ? "female"
-                  : match.profile.gender,
+              gender: match.profile.gender ?? null,
               matchedAt: match.matched_at,
             },
           ];

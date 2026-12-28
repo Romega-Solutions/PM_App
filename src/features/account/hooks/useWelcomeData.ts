@@ -39,7 +39,6 @@ export const useWelcomeData = () => {
 
         if (isDemoMode) {
           const demoProfile = getBetaDemoProfile();
-          const isFilipina = demoProfile.userType === "filipina";
           setData({
             firstName: demoProfile.firstName,
             userType: demoProfile.userType,
@@ -47,7 +46,7 @@ export const useWelcomeData = () => {
               firstName: demoProfile.firstName,
               lastName: demoProfile.lastName,
               age: demoProfile.age,
-              gender: isFilipina ? "female" : "male",
+              gender: null,
               userType: demoProfile.userType,
             },
             photos: [],
@@ -66,7 +65,7 @@ export const useWelcomeData = () => {
               ],
             },
             preferences: {
-              interestedIn: isFilipina ? "Men" : "Women",
+              interestedIn: "Everyone",
               ageMin: 22,
               ageMax: 35,
               maxDistanceKm: 50,

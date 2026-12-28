@@ -24,7 +24,7 @@ type TouchedFields = {
 
 /**
  * Hook for managing basic info form state and validation
- * Gender is no longer part of the form - it's auto-assigned based on userType
+ * Gender is not inferred from account type.
  */
 export function useAccountBasicInfo(initialUserType: UserType) {
   const isDemoMode = useIsDemoSession();
@@ -111,7 +111,7 @@ export function useAccountBasicInfo(initialUserType: UserType) {
             firstName: form.firstName.trim(),
             lastName: form.lastName.trim(),
             age,
-            gender: form.userType === "filipina" ? "female" : "male",
+            gender: null,
             userType: form.userType,
             createdAt: new Date().toISOString(),
           },
@@ -122,7 +122,7 @@ export function useAccountBasicInfo(initialUserType: UserType) {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         age: parseInt(form.age, 10),
-        userType: form.userType, // Gender auto-assigned in API
+        userType: form.userType, // Gender is not inferred from account type
       });
 
       return result;

@@ -25,10 +25,6 @@ function normalizeUserType(userType?: string | null): UserType {
   return userType === "filipina" ? "filipina" : "foreigner";
 }
 
-function getGenderFromUserType(userType: UserType): "female" | "male" {
-  return userType === "filipina" ? "female" : "male";
-}
-
 export async function ensureUserProfile({
   userId,
   email,
@@ -50,7 +46,6 @@ export async function ensureUserProfile({
   }
 
   const normalizedUserType = normalizeUserType(userType);
-  const gender = getGenderFromUserType(normalizedUserType);
 
   const { data: newProfile, error: insertError } = await supabase
     .from("profiles")
@@ -59,8 +54,8 @@ export async function ensureUserProfile({
       email,
       first_name: firstName || "",
       user_type: normalizedUserType,
-      gender,
-      looking_for_gender: gender === "female" ? "male" : "female",
+      gender: null,
+      looking_for_gender: "both",
       age_preference_min: 18,
       age_preference_max: 70,
     })

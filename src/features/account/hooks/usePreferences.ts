@@ -45,7 +45,7 @@ export const usePreferences = () => {
             ageMax: form.ageMax,
             maxDistanceKm: form.maxDistanceKm,
             relationshipGoal: form.relationshipGoal,
-            interestedIn: demoUserType === "filipina" ? "Men" : "Women",
+            interestedIn: "Everyone",
             userType: demoUserType,
             createdAt: new Date().toISOString(),
           },

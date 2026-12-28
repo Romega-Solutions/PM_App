@@ -96,8 +96,8 @@ describe("ensureUserProfile", () => {
       email: null,
       first_name: "",
       user_type: "foreigner",
-      gender: "male",
-      looking_for_gender: "female",
+      gender: null,
+      looking_for_gender: "both",
       age_preference_min: 18,
       age_preference_max: 70,
     });

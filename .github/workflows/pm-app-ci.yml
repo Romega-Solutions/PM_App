@@ -102,6 +102,45 @@ jobs:
       - name: Web export
         run: npm run build:web
 
+  supabase-clean-rebuild:
+    name: Supabase clean rebuild (Postgres 17)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start local Supabase stack
+        run: npx -y supabase@latest start
+
+      - name: Clean rebuild migrations
+        run: npx -y supabase@latest db reset --local
+
+      - name: Run database audit, smoke, and nationality proofs
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_URL="$(npx -y supabase@latest status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')"
+          if [ -z "${DB_URL}" ]; then
+            echo "Failed to resolve local DB_URL from supabase status." >&2
+            exit 1
+          fi
+          echo "=== 05_release_preflight_audit.sql ==="
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/05_release_preflight_audit.sql
+          echo "=== 04_safety_smoke_test.sql ==="
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/04_safety_smoke_test.sql
+          echo "=== 09_nationality_and_neutral_signup_proof.sql ==="
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/09_nationality_and_neutral_signup_proof.sql
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: npx -y supabase@latest stop --no-backup || true
+
   live-supabase-proof:
     name: Supabase live proof
     runs-on: ubuntu-latest

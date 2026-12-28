@@ -87,6 +87,8 @@ jest.mock("expo-linear-gradient", () => ({
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaView: ({ children }: { children?: React.ReactNode }) =>
+    jest.requireActual<typeof React>("react").createElement("SafeAreaView", null, children),
 }));
 
 jest.mock("lucide-react-native", () => {
@@ -148,10 +150,17 @@ jest.mock("react-native", () => {
     FlatList,
     Image: host("Image"),
     KeyboardAvoidingView: host("KeyboardAvoidingView"),
+    Modal: host("Modal"),
+    Pressable: host("Pressable"),
+    ScrollView: host("ScrollView"),
+    Switch: host("Switch"),
     Platform: { OS: "web", select: (obj: Record<string, unknown>) => obj.web ?? obj.default },
     StatusBar: host("StatusBar"),
     StyleSheet: {
       absoluteFill: {},
+      absoluteFillObject: {},
+      hairlineWidth: 1,
+      flatten: (style: unknown) => style,
       create: (styles: unknown) => styles,
     },
     Text: host("Text"),
@@ -270,8 +279,8 @@ describe("ChatScreen", () => {
     });
 
     expect(renderCount).toBeLessThan(15);
-    expect(collectText(tree)).toContain("Send the first message");
-    expect(collectText(tree)).not.toContain("Messages did not load");
+    expect(collectText(tree)).toContain("Say hello to Kyla");
+    expect(collectText(tree)).not.toContain("Messages didn't load");
     tree.unmount();
   });
 
@@ -295,13 +304,13 @@ describe("ChatScreen", () => {
 
     await act(async () => {
       tree.root
-        .findByProps({ accessibilityLabel: "Message input" })
+        .findByProps({ accessibilityLabel: "Message Kyla" })
         .props.onChangeText("Hi Kyla!");
     });
 
     await act(async () => {
       await tree.root
-        .findByProps({ accessibilityLabel: "Send first message" })
+        .findByProps({ accessibilityLabel: "Send" })
         .props.onPress();
       await flushPromises();
     });
@@ -309,9 +318,9 @@ describe("ChatScreen", () => {
     const text = collectText(tree);
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
     expect(text).toContain(MESSAGE_RATE_LIMIT_ERROR);
-    expect(text).not.toContain("Messages did not load");
+    expect(text).not.toContain("Messages didn't load");
     expect(
-      tree.root.findByProps({ accessibilityLabel: "Message input" }).props.value,
+      tree.root.findByProps({ accessibilityLabel: "Message Kyla" }).props.value,
     ).toBe("Hi Kyla!");
 
     errorSpy.mockRestore();
@@ -330,7 +339,7 @@ describe("ChatScreen", () => {
     const text = collectText(tree);
     expect(text).toContain("Messaging is closed");
     expect(
-      tree.root.findAllByProps({ accessibilityLabel: "Message input" }),
+      tree.root.findAllByProps({ accessibilityLabel: "Message Kyla" }),
     ).toHaveLength(0);
     expect(supabase.rpc).not.toHaveBeenCalled();
 
